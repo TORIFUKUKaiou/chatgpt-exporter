@@ -83,7 +83,7 @@ Handles data formatting and file generation:
 - Triggers file download
 
 **Key Functions:**
-- `exportToMarkdown()`: Generate Markdown format
+- `exportToMarkdown()`: Generate Markdown format with `## conversations` header and `### user`/`### assistant` sections
 - `exportToJSON()`: Generate JSON format
 - `downloadFile()`: Trigger browser download
 
@@ -142,7 +142,7 @@ interface ExportData {
 Based on ChatGPT's current structure analysis from sample_real.html, the content script will:
 
 1. **Identify Message Elements**: Find all elements with `data-message-author-role` attribute
-2. **Determine Message Role**: Extract the role value from `data-message-author-role` attribute (user/assistant)
+2. **Determine Message Role**: Extract the role value from `data-message-author-role` attribute (user/assistant) - this is the authoritative source for role determination
 3. **Extract Message Content**: 
    - User messages: Extract text from `.whitespace-pre-wrap` elements
    - Assistant messages: Extract text from `p[data-start]` elements within `.markdown.prose`
@@ -208,13 +208,15 @@ const SELECTORS = {
 
 ### Markdown Format
 ```markdown
-# user
+## conversations
+
+### user
 [User message content]
 
-# assistant
+### assistant
 [Assistant response content]
 
-# user
+### user
 [Next user message]
 ```
 

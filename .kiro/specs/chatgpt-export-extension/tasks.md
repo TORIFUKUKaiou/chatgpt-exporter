@@ -61,7 +61,7 @@
   - _Requirements: 1.2, 5.1_
 
 - [x] 9. Create export functionality utilities
-  - Implement exportToMarkdown() with # user/# assistant format
+  - Implement exportToMarkdown() with ## conversations header and ### user/### assistant format
   - Implement exportToJSON() with conversations array and metadata
   - Add downloadFile() function to trigger browser downloads
   - Handle timestamp extraction (optional if not available from DOM)
