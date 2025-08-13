@@ -5,7 +5,8 @@
   "description": "Export ChatGPT conversations in Markdown or JSON format",
   "permissions": [
     "activeTab",
-    "storage"
+    "storage",
+    "downloads"
   ],
   "host_permissions": [
     "https://chatgpt.com/*"

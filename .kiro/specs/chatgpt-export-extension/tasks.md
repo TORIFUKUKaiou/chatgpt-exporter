@@ -60,7 +60,7 @@
   - Handle edge cases like loading states and empty conversations
   - _Requirements: 1.2, 5.1_
 
-- [ ] 9. Create export functionality utilities
+- [x] 9. Create export functionality utilities
   - Implement exportToMarkdown() with # user/# assistant format
   - Implement exportToJSON() with conversations array and metadata
   - Add downloadFile() function to trigger browser downloads

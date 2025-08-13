@@ -4,6 +4,7 @@
  */
 
 import type { ExportSettings, ChromeMessage, ChromeResponse } from '../types/types';
+import { exportToMarkdown, exportToJSON, downloadFile, generateExportFilename, getMimeType } from '../utils/export';
 
 // DOM element references
 let formatRadios: NodeListOf<HTMLInputElement>;
@@ -79,8 +80,27 @@ export async function handleExport(): Promise<void> {
       console.log('Conversation data extracted:', response.data);
       console.log(`Found ${response.data.length} messages`);
       
-      // TODO: This will be implemented in task 9 - for now just log the data
-      showStatus(`Successfully extracted ${response.data.length} messages! (Check console for data)`);
+      // Generate export content based on selected format
+      const messages = response.data;
+      let content: string;
+      let filename: string;
+      let mimeType: string;
+      
+      if (settings.format === 'json') {
+        const exportData = exportToJSON(messages);
+        content = JSON.stringify(exportData, null, 2);
+        filename = generateExportFilename('json');
+        mimeType = getMimeType('json');
+      } else {
+        content = exportToMarkdown(messages);
+        filename = generateExportFilename('md');
+        mimeType = getMimeType('md');
+      }
+      
+      // Trigger download
+      downloadFile(content, filename, mimeType);
+      
+      showStatus(`Successfully exported ${messages.length} messages as ${settings.format.toUpperCase()}!`);
       // Auto-clear success message after 5 seconds
       setTimeout(() => clearStatus(), 5000);
     } else {
