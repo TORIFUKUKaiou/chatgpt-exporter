@@ -26,7 +26,7 @@
   - Implement English-only UI text
   - _Requirements: 1.1, 3.1, 3.2, 6.1_
 
-- [ ] 5. Implement popup logic and settings management
+- [x] 5. Implement popup logic and settings management
   - Create popup.ts with format selection handling
   - Implement loadSettings() and saveSettings() functions using Chrome storage
   - Add handleExport() function to communicate with content script
