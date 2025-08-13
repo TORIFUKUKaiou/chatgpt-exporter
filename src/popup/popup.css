@@ -1,0 +1,196 @@
+/* 闘魂-inspired design - embodying self-conquest and inner struggle */
+
+:root {
+  /* Colors representing inner journey and contemplation */
+  --primary-deep: #1a1a2e;
+  --primary-medium: #16213e;
+  --accent-gold: #d4af37;
+  --accent-warm: #8b4513;
+  --text-light: #f5f5f5;
+  --text-muted: #b0b0b0;
+  --gradient-soul: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  --shadow-depth: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--gradient-soul);
+  color: var(--text-light);
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+#popup-container {
+  width: 300px;
+  min-height: 200px;
+  background: var(--gradient-soul);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: var(--shadow-depth);
+}
+
+#header {
+  padding: 20px 20px 10px;
+  text-align: center;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.2);
+}
+
+#header h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--accent-gold);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  letter-spacing: 0.5px;
+}
+
+#content {
+  padding: 20px;
+}
+
+#format-selection h3 {
+  margin: 0 0 15px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-light);
+  text-align: center;
+}
+
+.radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 25px;
+}
+
+.radio-group label {
+  display: flex;
+  align-items: center;
+  padding: 10px 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(212, 175, 55, 0.2);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.radio-group label:hover {
+  background: rgba(212, 175, 55, 0.1);
+  border-color: var(--accent-gold);
+  transform: translateY(-1px);
+}
+
+.radio-group label:has(input:checked) {
+  background: rgba(212, 175, 55, 0.15);
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 0 1px var(--accent-gold);
+}
+
+.radio-group input[type="radio"] {
+  margin-right: 10px;
+  accent-color: var(--accent-gold);
+}
+
+.radio-group span {
+  font-size: 13px;
+  color: var(--text-light);
+  font-weight: 500;
+}
+
+#actions {
+  text-align: center;
+  margin-bottom: 15px;
+}
+
+.primary-btn {
+  background: linear-gradient(135deg, var(--accent-gold) 0%, var(--accent-warm) 100%);
+  color: var(--primary-deep);
+  border: none;
+  padding: 12px 30px;
+  border-radius: 25px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 15px rgba(212, 175, 55, 0.3);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.primary-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(212, 175, 55, 0.4);
+  background: linear-gradient(135deg, #e6c547 0%, #9b5a1a 100%);
+}
+
+.primary-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 10px rgba(212, 175, 55, 0.3);
+}
+
+.primary-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+#status {
+  text-align: center;
+  font-size: 12px;
+  padding: 10px;
+  border-radius: 4px;
+  margin-top: 10px;
+}
+
+#status.success {
+  background: rgba(76, 175, 80, 0.2);
+  color: #81c784;
+  border: 1px solid rgba(76, 175, 80, 0.3);
+}
+
+#status.error {
+  background: rgba(244, 67, 54, 0.2);
+  color: #e57373;
+  border: 1px solid rgba(244, 67, 54, 0.3);
+}
+
+#status.info {
+  background: rgba(33, 150, 243, 0.2);
+  color: #64b5f6;
+  border: 1px solid rgba(33, 150, 243, 0.3);
+}
+
+.hidden {
+  display: none;
+}
+
+/* Subtle animation for the entire popup - representing inner transformation */
+@keyframes soulAwakening {
+  0% { opacity: 0; transform: scale(0.95); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+#popup-container {
+  animation: soulAwakening 0.4s ease-out;
+}
+
+/* Visual metaphor for overcoming obstacles - subtle glow effect */
+#header::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent-gold), transparent);
+  opacity: 0.7;
+}

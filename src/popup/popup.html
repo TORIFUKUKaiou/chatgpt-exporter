@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body {
+      width: 300px;
+      padding: 0;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+  </style>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div id="popup-container">
+    <div id="header">
+      <h1>ChatGPT Export</h1>
+    </div>
+    
+    <div id="content">
+      <div id="format-selection">
+        <h3>Export Format</h3>
+        <div class="radio-group">
+          <label>
+            <input type="radio" name="format" value="md" checked>
+            <span>Markdown (.md)</span>
+          </label>
+          <label>
+            <input type="radio" name="format" value="json">
+            <span>JSON (.json)</span>
+          </label>
+        </div>
+      </div>
+      
+      <div id="actions">
+        <button id="export-btn" class="primary-btn">Export</button>
+      </div>
+      
+      <div id="status" class="hidden"></div>
+    </div>
+  </div>
+  
+  <script src="popup.js"></script>
+</body>
+</html>
