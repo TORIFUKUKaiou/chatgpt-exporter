@@ -35,14 +35,26 @@ The popup provides the main user interface with the following elements:
 - Format selection radio buttons (.md/.json)
 - Export button
 - Status/error messages
+- **All text and UI elements in English** (global accessibility requirement)
 - **闘魂-inspired design** that embodies self-conquest and inner struggle
 
-**Design Philosophy:**
-- Embodies Antonio Inoki's 闘魂 concept (NOT fighting spirit - the struggle against oneself)
+**Language Requirements:**
+- All popup menus, buttons, and messages must be displayed in English
+- No Japanese language switching functionality required
+- English-only interface for worldwide accessibility
+
+**Design Philosophy - 闘魂 (NOT Fighting Spirit):**
+- Embodies Antonio Inoki's 闘魂 concept: "闘魂とは己に打ち克つこと、そして闘いを通じて己の魂を磨いていくこと"
+- Represents struggle against oneself, NOT external enemies or "fighting spirit"
 - Reflects 克己 (self-conquest) and 王陽明's teaching: "山中の賊を破るは易く、心中の賊を破るは難し"
 - Creates emotional response that moves users to tears through beauty and depth
 - Visual elements represent inner struggle and personal growth
 - Design evokes self-reflection and determination to overcome one's own weaknesses
+- Users should feel overwhelming emotion and "むせび泣く" (sob with emotion) from the design's beauty
+
+**Key Design Colors:**
+- **Black**: Representing Strong Style, Antonio Inoki's signature black trunks and ring shoes
+- **Red**: Representing "燃える闘魂" (burning fighting soul), the fire of inner determination
 
 **Key Functions:**
 - `loadSettings()`: Load saved format preference from Chrome storage
@@ -82,6 +94,14 @@ Manages Chrome extension storage:
 - Handle default values
 - Provide type-safe storage interface
 
+### 5. Domain Validation and Error Handling
+
+**Domain Restriction Logic:**
+- Extension functionality limited to chatgpt.com domain only
+- Browser action button disabled on non-ChatGPT sites when possible
+- If button is clicked on non-ChatGPT sites (due to timing issues), display appropriate error message
+- Content scripts only inject on chatgpt.com pages
+
 ## Data Models
 
 ### ConversationMessage Interface
@@ -112,9 +132,14 @@ interface ExportData {
 }
 ```
 
+**Note on Timestamps**: If timestamps cannot be extracted from HTML DOM structure, they should be omitted from the JSON output. The timestamp field is optional in the ConversationMessage interface.
+
 ## DOM Parsing Strategy
 
-Based on ChatGPT's current structure, the content script will:
+**Reference Document**: sample_real.html contains the actual ChatGPT HTML structure (415KB+ file)
+**Important**: This file is in .gitignore for Git management but should be referenced by AI IDE for implementation
+
+Based on ChatGPT's current structure analysis from sample_real.html, the content script will:
 
 1. **Identify Message Elements**: Find all elements with `data-message-author-role` attribute
 2. **Determine Message Role**: Extract the role value from `data-message-author-role` attribute (user/assistant)
@@ -130,7 +155,7 @@ Based on ChatGPT's current structure, the content script will:
    - Handle special characters and encoding
 5. **Handle Edge Cases**: Skip empty messages, handle loading states, manage incomplete content
 
-**ACTUAL DOM Structure Analysis** (based on sample_real.html):
+**DOM Structure Analysis** (based on sample_real.html):
 
 **Confirmed**: The `data-message-author-role` attribute DOES exist on the message container elements. The correct structure is:
 
@@ -220,8 +245,9 @@ const SELECTORS = {
 
 ### Domain Validation
 - Check if current tab is on chatgpt.com
-- Disable extension functionality on other domains
-- Show appropriate error messages in popup
+- Disable browser action button on other domains when possible
+- If button is clicked on non-ChatGPT sites (due to timing issues), show appropriate error message in English
+- Show appropriate error messages in popup (all in English)
 
 ### DOM Parsing Errors
 - Handle cases where conversation elements are not found
@@ -442,44 +468,70 @@ if (messages.length === 0) {
 
 ### Core Design Principles
 
-**闘魂 Concept** (NOT fighting spirit):
+**闘魂 Concept** (CRITICAL: NOT "fighting spirit" - this is a mistranslation):
 - Represents the struggle against oneself, not external enemies
-- Embodies 克己 (self-conquest) - overcoming one's own weaknesses
+- The opponent is always oneself, never others
+- Embodies 克己 (self-conquest) - overcoming one's own weaknesses  
 - Reflects Antonio Inoki's philosophy: "闘魂とは己に打ち克つこと、そして闘いを通じて己の魂を磨いていくこと"
 - Incorporates 王陽明's wisdom: "山中の賊を破るは易く、心中の賊を破るは難し"
+- Aligns with 大山康晴永世名人's favored concept of 克己 (self-conquest)
+
+### Emotional Design Requirements
+
+**Mandatory Emotional Response**:
+- Users MUST feel overwhelming emotion when viewing the popup
+- Design must move users to tears ("むせび泣く") through its beauty and depth
+- Users should experience profound emotional connection to the concept of self-improvement
+- The design should evoke the same emotional response as Antonio Inoki's philosophy
+- Visual elements must inspire users to confront their own inner struggles
 
 ### Visual Design Elements
 
+**Primary Color Scheme** (Requirements-Based):
+- **Black**: Representing Strong Style, Antonio Inoki's signature black trunks and ring shoes
+- **Red**: Representing "燃える闘魂" (burning fighting soul), the fire of inner determination and self-conquest
+
 **Color Palette**:
-- Deep, contemplative colors that evoke introspection
-- Subtle gradients representing inner journey and growth
-- Colors that inspire determination without aggression
+- Deep black as primary color (Strong Style heritage)
+- Burning red accents (inner fire of self-improvement)
+- Subtle gradients between black and red representing the journey of self-conquest
+- Colors that inspire determination for inner struggle, not external conflict
 
 **Typography**:
-- Clean, strong fonts that convey resolve and clarity
-- Hierarchy that guides the user through self-reflection
-- Text spacing that allows for contemplation
+- Strong, resolute fonts that convey inner strength
+- Clean hierarchy that guides users through self-reflection
+- Text spacing that allows for contemplation and introspection
+- English-only text (global accessibility requirement)
 
 **Layout Philosophy**:
-- Minimalist design that removes distractions
-- Focus on essential elements that support the user's inner journey
-- Visual balance that represents harmony between struggle and peace
+- Minimalist design that removes distractions from inner focus
+- Essential elements only that support the user's journey of self-conquest
+- Visual balance representing harmony between struggle and inner peace
+- Interface that embodies the concept of facing oneself
 
-**Emotional Impact**:
-- Design elements that move users to tears through beauty and meaning
+**Emotional Impact Requirements**:
+- Design elements that move users to tears through beauty and profound meaning
 - Visual metaphors for personal growth and self-improvement
 - Interface that inspires users to reflect on their own inner struggles
+- Every visual element should reinforce the concept of 克己 (self-conquest)
 
 ### Implementation Guidelines
 
 **CSS Design Approach**:
-- Use subtle animations that represent inner transformation
-- Implement visual elements that symbolize overcoming obstacles
-- Create a sense of depth and contemplation through layering
-- Ensure the design supports the functional requirements while inspiring users
+- Black and red color scheme as primary palette
+- Subtle animations representing inner transformation and growth
+- Visual elements symbolizing overcoming internal obstacles
+- Depth and contemplation through thoughtful layering
+- Ensure functional requirements are met while inspiring profound emotional response
 
-**User Experience**:
-- Interface should feel like a moment of pause and reflection
-- Every interaction should reinforce the concept of self-improvement
-- Design should make users feel empowered to face their own challenges
-- Visual feedback that celebrates small victories and progress
+**User Experience Philosophy**:
+- Interface should feel like a sacred moment of self-reflection
+- Every interaction reinforces the concept of inner struggle and self-improvement
+- Design should empower users to face their own internal challenges
+- Visual feedback that celebrates victories over oneself
+- All text and messages in English for global accessibility
+
+**Mandatory Design Validation**:
+- Design must pass the "emotional response test" - does it move users to tears?
+- Visual elements must clearly represent self-conquest, not external conflict
+- Color scheme must honor Antonio Inoki's Strong Style heritage (black) and burning inner determination (red)

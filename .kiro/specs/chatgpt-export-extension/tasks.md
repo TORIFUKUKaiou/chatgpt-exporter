@@ -34,11 +34,13 @@
   - _Requirements: 3.3, 3.4, 5.3_
 
 - [ ] 6. Implement 闘魂-inspired CSS design
-  - Style popup.css for inspiring 闘魂 design that moves users to tears
-  - Implement design that embodies Antonio Inoki's 闘魂 philosophy (NOT fighting spirit - the struggle against oneself)
+  - Style popup.css for inspiring 闘魂 design that moves users to tears ("むせび泣く")
+  - Implement design that embodies Antonio Inoki's 闘魂 philosophy (CRITICAL: NOT "fighting spirit" - the struggle against oneself)
   - Create visual elements that represent 克己 (self-conquest) and inner struggle against one's own weaknesses
   - Design that reflects 王陽明's teaching: "山中の賊を破るは易く、心中の賊を破るは難し"
-  - Use color scheme and typography that evokes emotional response and self-reflection
+  - Use primary color scheme: Black (Strong Style, Antonio Inoki's trunks/shoes) and Red (燃える闘魂, burning inner fire)
+  - Create typography and layout that evokes profound emotional response and self-reflection
+  - Design must pass "emotional response test" - users should feel overwhelming emotion and connection to self-improvement
   - Integrate design with functional elements from popup.ts
   - _Requirements: 7.1, 7.2_
 
@@ -75,9 +77,10 @@
 - [ ] 11. Integrate all components and implement error handling
   - Connect popup, content script, and background service worker
   - Implement comprehensive error handling for DOM parsing failures
-  - Add user-friendly error messages for export failures
+  - Add user-friendly error messages for export failures (all in English)
   - Handle domain validation and disable functionality on non-ChatGPT sites
-  - _Requirements: 5.3_
+  - Display appropriate English error messages when button clicked on non-ChatGPT sites
+  - _Requirements: 5.3, 6.1_
 
 - [ ] 12. Create background service worker
   - Implement background.ts for extension lifecycle management
