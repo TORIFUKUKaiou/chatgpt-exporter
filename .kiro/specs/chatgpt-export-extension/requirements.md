@@ -16,13 +16,15 @@ ChatGPT会話エクスポート拡張機能は、chatgpt.comでの会話を構�
 2. WHEN ユーザーがポップアップの「Export」ボタンをクリック THEN システムは現在の会話をMarkdown形式でダウンロードする
 3. WHEN Markdown形式でエクスポート THEN システムは以下の形式で出力する：
    ```
-   # user
+   ## conversations
+   
+   ### user
    [ユーザーのメッセージ]
    
-   # assistant
+   ### assistant
    [ChatGPTの返答]
    
-   # user
+   ### user
    [次のユーザーメッセージ]
    ```
 

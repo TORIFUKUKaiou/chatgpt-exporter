@@ -7,7 +7,7 @@ import type { ConversationMessage, ExportData } from '../types/types';
 
 /**
  * Export conversations to Markdown format
- * Format: # user / # assistant headers with message content
+ * Format: ## conversations with ### user / ### assistant headers
  * Requirements: 1.3
  */
 export function exportToMarkdown(messages: ConversationMessage[]): string {
@@ -16,10 +16,14 @@ export function exportToMarkdown(messages: ConversationMessage[]): string {
   }
 
   const markdownParts: string[] = [];
+  
+  // Add main conversations header
+  markdownParts.push('## conversations');
+  markdownParts.push('');
 
   for (const message of messages) {
     // Add role header based on data-message-author-role attribute
-    markdownParts.push(`# ${message.role}`);
+    markdownParts.push(`### ${message.role}`);
     
     // Add message content with proper line breaks
     markdownParts.push(message.content);
