@@ -85,3 +85,5 @@ coverage/
 
 # DynamoDB Local files
 .dynamodb/
+
+sample_real.html
