@@ -75,10 +75,14 @@ export async function handleExport(): Promise<void> {
 
     const response: ChromeResponse = await chrome.tabs.sendMessage(tab.id, message);
     
-    if (response.success) {
-      showStatus('Export completed successfully!');
-      // Auto-clear success message after 3 seconds
-      setTimeout(() => clearStatus(), 3000);
+    if (response.success && response.data) {
+      console.log('Conversation data extracted:', response.data);
+      console.log(`Found ${response.data.length} messages`);
+      
+      // TODO: This will be implemented in task 9 - for now just log the data
+      showStatus(`Successfully extracted ${response.data.length} messages! (Check console for data)`);
+      // Auto-clear success message after 5 seconds
+      setTimeout(() => clearStatus(), 5000);
     } else {
       throw new Error(response.error || 'Export failed');
     }
