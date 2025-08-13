@@ -33,7 +33,7 @@
   - Implement updateUI() for domain-based state management
   - _Requirements: 3.3, 3.4, 5.3_
 
-- [ ] 6. Implement 闘魂-inspired CSS design
+- [x] 6. Implement 闘魂-inspired CSS design
   - Style popup.css for inspiring 闘魂 design that moves users to tears ("むせび泣く")
   - Implement design that embodies Antonio Inoki's 闘魂 philosophy (CRITICAL: NOT "fighting spirit" - the struggle against oneself)
   - Create visual elements that represent 克己 (self-conquest) and inner struggle against one's own weaknesses
