@@ -3,20 +3,26 @@
 - [ ] 1. DOM構造変更対応の基盤実装（Requirement 1）
   - セレクター戦略システムの基本構造を実装
   - 複数セレクターのフォールバック機能を追加
+  - **既存のConversationPerformanceMonitorとの統合**
+  - **既存のConversationMemoryManagerとの統合**
   - 現在の取りこぼし問題を解決する
-  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7_
 
 - [ ] 1.1 セレクター戦略の定数定義とインターフェース作成
   - `SELECTOR_STRATEGIES` 定数を定義し、複数のセレクター配列を設定
   - `SelectorResult` インターフェースを作成してセレクター試行結果を型定義
+  - **既存のSELECTORS定数を拡張する形で実装**
+  - **既存のConversationMessage型との互換性を確保**
   - 現在のガチガチ実装を段階的に置き換える準備
   - _Requirements: 1.1, 1.2_
 
 - [ ] 1.2 セレクター試行機能の実装
   - `trySelectors` 関数を実装して複数セレクターを順次試行
   - `trySelector` 関数を実装して単一要素の取得をフォールバック対応
+  - **ConversationPerformanceMonitorを使用してセレクター試行時間を測定**
+  - **既存のBATCH_SIZE=50処理との統合を考慮**
   - ブラウザ互換性を考慮した安全な実行（`:has()` セレクターの例外処理）
-  - _Requirements: 1.1, 1.2, 1.3_
+  - _Requirements: 1.1, 1.2, 1.3, 1.6_
 
 - [ ] 1.3 メッセージ役割検出の改善
   - `extractMessageRole` 関数を拡張してフォールバック戦略を追加
@@ -26,21 +32,27 @@
 
 - [ ] 1.4 会話解析機能の更新
   - `parseConversation` 関数を更新してセレクター戦略を使用
+  - **既存のバッチ処理（BATCH_SIZE=50）を維持**
+  - **既存のpre-allocated arrays最適化を保持**
+  - **ConversationMemoryManagerのメモリ管理機能を統合**
   - フォールバック時の要素収集ロジックを実装
   - 既存のインターフェースを維持しながら内部実装を改善
-  - _Requirements: 1.1, 1.2, 1.3_
+  - _Requirements: 1.1, 1.2, 1.3, 1.7_
 
 - [ ] 1.5 ログ機能の基本実装
   - セレクター戦略の成功/失敗をログに記録
-  - `getConversationStats` 関数を拡張して検出方法を報告
+  - **既存のgetConversationStats関数を拡張して検出方法を報告**
+  - **ConversationPerformanceMonitorのメトリクス機能と統合**
   - デバッグ用の詳細情報を提供
-  - _Requirements: 1.5_
+  - _Requirements: 1.5, 1.6_
 
 - [ ] 2. テキスト抽出品質向上の実装（Requirement 2）
   - 複数の抽出方法によるフォールバック機能を実装
   - HTMLエンティティ処理とテキスト品質向上を行う
+  - **既存のバッチ処理とメモリ管理を維持**
+  - **Task 15で実装された性能最適化を保持**
   - 現在の取りこぼしを防止する
-  - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6_
+  - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8_
 
 - [ ] 2.1 テキスト抽出方法の多重化
   - `extractTextContent` 関数を実装して `textContent` → `innerText` → `innerHTML` の順でフォールバック
@@ -67,28 +79,34 @@
   - _Requirements: 2.4_
 
 - [ ] 2.5 ユーザーメッセージ抽出の強化
-  - `extractUserMessage` 関数を更新してフォールバック戦略を使用
+  - **既存のextractUserMessage関数を拡張してフォールバック戦略を追加**
   - コンテンツセレクターの多重化
+  - **既存のエラーハンドリングを維持**
   - 取りこぼし防止の確実な実装
   - _Requirements: 2.1, 2.6_
 
 - [ ] 2.6 アシスタントメッセージ抽出の強化
-  - `extractAssistantMessage` 関数を更新してマークダウンコンテナの検出を改善
+  - **既存のextractAssistantMessage関数を拡張してマークダウンコンテナの検出を改善**
+  - **既存のメモリ効率化（pre-compiled regex, entityMap）を維持**
   - 段落要素の検出フォールバック機能を追加
   - 複雑な構造のメッセージでも確実に抽出
   - _Requirements: 2.1, 2.6_
 
 - [ ] 3. マークダウン構造変換の実装（Requirement 3）
   - HTML要素を適切なマークダウン記法に変換する機能を実装
-  - 18個の変換ルールを完全実装
+  - 20個の変換ルールを完全実装（**既存コードブロック保護との統合含む**）
+  - **既存の動的バッククォート調整機能との統合**
+  - **既存のexport.tsのBATCH_SIZE=50処理との統合**
   - テキスト品質の大幅向上を実現
-  - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14, 3.15, 3.16, 3.17, 3.18_
+  - _Requirements: 3.1-3.20_
 
 - [ ] 3.1 HTMLからマークダウンへの変換関数の基盤実装
   - `htmlToMarkdown` 関数を実装してHTML文字列をマークダウンに変換
+  - **既存のdetermineBacktickCount, findMaxConsecutiveBackticks関数との統合**
+  - **既存のコードブロック保護機能を維持**
   - 変換処理の基本フローを構築
   - エラーハンドリングと安全な文字列処理
-  - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6_
+  - _Requirements: 3.1-3.6, 3.19, 3.20_
 
 - [ ] 3.2 見出し変換の実装（h1-h6）
   - `<h1>` → `# `, `<h2>` → `## `, ..., `<h6>` → `###### ` の変換を実装
@@ -122,9 +140,11 @@
 
 - [ ] 3.7 マークダウン変換の統合とテスト
   - `extractTextContent` 関数にマークダウン変換機能を統合
+  - **既存のextractAssistantMessage関数との統合**
+  - **既存のexportToMarkdown関数との競合回避**
   - アシスタントメッセージでのマークダウン保持を有効化
   - 変換精度の検証と調整
-  - _Requirements: 3.1-3.18_
+  - _Requirements: 3.1-3.20_
 
 - [ ] 4. エラーハンドリングとデバッグ支援の実装（Requirement 4）
   - 詳細なログ機能とエラー報告を実装
@@ -133,8 +153,10 @@
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
 
 - [ ] 4.1 パフォーマンス統計とログ機能の実装
+  - **既存のConversationPerformanceMonitorを拡張**
   - セレクター戦略の試行履歴を記録
   - テキスト抽出方法の成功/失敗を追跡
+  - **既存のパフォーマンステスト（performance.test.ts）との統合**
   - 統計情報の収集と報告機能
   - _Requirements: 4.1, 4.4_
 
@@ -156,26 +178,34 @@
   - ログ機能の精度検証
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
 
-- [ ] 5. 最終統合とパフォーマンス最適化
+- [ ] 5. 最終統合とパフォーマンス最適化検証
+  - **既存のTask 15最適化機能との完全統合**
+  - **既存のパフォーマンスベンチマーク（<13ms for 100 messages）の維持確認**
+  - **Task 15で実装された118テストとの統合**
   - 全機能の統合と最適化
   - 既存システムとの互換性確保
-  - パフォーマンス調整とメモリ効率化
   - _Requirements: 全要件の統合_
 
 - [ ] 5.1 既存インターフェースとの互換性確保
-  - 既存の `parseConversation()` 関数の動作を保持
+  - **既存のparseConversation関数の完全な動作保持**
+  - **既存のConversationMemoryManager, ConversationPerformanceMonitorクラスとの統合**
+  - **既存のcontent.tsのパフォーマンス監視呼び出しを維持**
   - 新機能の段階的有効化
   - 既存コードへの影響を最小化
   - _Requirements: 全要件_
 
-- [ ] 5.2 パフォーマンス最適化
+- [ ] 5.2 パフォーマンス最適化検証
+  - **既存のBATCH_SIZE=50処理の効率維持**
+  - **既存のpre-allocated arrays最適化の動作確認**
+  - **既存のメモリ管理（50MB threshold, adaptive batch sizing）の維持**
   - セレクター試行の効率化
-  - メモリ使用量の最適化
-  - 大量メッセージでの処理速度向上
+  - **Task 15で確立されたベンチマークの達成確認**
   - _Requirements: 全要件_
 
 - [ ] 5.3 最終テストと品質保証
+  - **既存の118テスト（dom-parser.test.ts, performance.test.ts等）との統合確認**
+  - **既存のパフォーマンステストの全通過確認**
   - 実際のChatGPTページでの動作確認
   - エッジケースでの動作テスト
-  - 品質基準の達成確認
+  - **Task 15で確立された品質基準の維持確認**
   - _Requirements: 全要件_
