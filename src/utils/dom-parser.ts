@@ -25,20 +25,29 @@ const SELECTORS = {
  * Targets: .whitespace-pre-wrap elements within user message containers
  */
 export function extractUserMessage(element: HTMLElement): string {
-  const contentElement = element.querySelector(SELECTORS.userContent);
-  if (!contentElement) {
-    return '';
+  try {
+    const contentElement = element.querySelector(SELECTORS.userContent);
+    if (!contentElement) {
+      throw new Error('User message content element not found');
+    }
+    
+    // Get text content and clean it up
+    let content = contentElement.textContent?.trim() || '';
+    
+    if (!content) {
+      throw new Error('User message content is empty');
+    }
+    
+    // Remove surrounding quotes if present (common in user messages)
+    if (content.charAt(0) === '"' && content.charAt(content.length - 1) === '"') {
+      content = content.slice(1, -1);
+    }
+    
+    return content;
+  } catch (error) {
+    console.error('Failed to extract user message:', error);
+    throw new Error(`User message extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
-  
-  // Get text content and clean it up
-  let content = contentElement.textContent?.trim() || '';
-  
-  // Remove surrounding quotes if present (common in user messages)
-  if (content.charAt(0) === '"' && content.charAt(content.length - 1) === '"') {
-    content = content.slice(1, -1);
-  }
-  
-  return content;
 }
 
 /**
@@ -46,39 +55,58 @@ export function extractUserMessage(element: HTMLElement): string {
  * Targets: p[data-start] elements within .markdown.prose containers
  */
 export function extractAssistantMessage(element: HTMLElement): string {
-  const markdownContainer = element.querySelector(SELECTORS.markdownContainer);
-  if (!markdownContainer) {
-    return '';
-  }
-  
-  // Find all paragraph elements with data-start attribute
-  const paragraphs = markdownContainer.querySelectorAll('p[data-start]');
-  const textParts: string[] = [];
-  
-  paragraphs.forEach(paragraph => {
-    let text = paragraph.innerHTML;
-    
-    // Convert <br> tags to line breaks
-    text = text.replace(/<br\s*\/?>/gi, '\n');
-    
-    // Remove HTML tags while preserving content
-    text = text.replace(/<[^>]*>/g, '');
-    
-    // Clean up whitespace and decode HTML entities
-    text = text.trim();
-    text = text.replace(/&nbsp;/g, ' ');
-    text = text.replace(/&amp;/g, '&');
-    text = text.replace(/&lt;/g, '<');
-    text = text.replace(/&gt;/g, '>');
-    text = text.replace(/&quot;/g, '"');
-    
-    if (text) {
-      textParts.push(text);
+  try {
+    const markdownContainer = element.querySelector(SELECTORS.markdownContainer);
+    if (!markdownContainer) {
+      throw new Error('Assistant message markdown container not found');
     }
-  });
-  
-  // Join paragraphs with double line breaks to preserve structure
-  return textParts.join('\n\n');
+    
+    // Find all paragraph elements with data-start attribute
+    const paragraphs = markdownContainer.querySelectorAll('p[data-start]');
+    
+    if (paragraphs.length === 0) {
+      throw new Error('No assistant message paragraphs found');
+    }
+    
+    const textParts: string[] = [];
+    
+    paragraphs.forEach((paragraph, index) => {
+      try {
+        let text = paragraph.innerHTML;
+        
+        // Convert <br> tags to line breaks
+        text = text.replace(/<br\s*\/?>/gi, '\n');
+        
+        // Remove HTML tags while preserving content
+        text = text.replace(/<[^>]*>/g, '');
+        
+        // Clean up whitespace and decode HTML entities
+        text = text.trim();
+        text = text.replace(/&nbsp;/g, ' ');
+        text = text.replace(/&amp;/g, '&');
+        text = text.replace(/&lt;/g, '<');
+        text = text.replace(/&gt;/g, '>');
+        text = text.replace(/&quot;/g, '"');
+        text = text.replace(/&#39;/g, "'");
+        
+        if (text) {
+          textParts.push(text);
+        }
+      } catch (error) {
+        console.warn(`Failed to process assistant message paragraph ${index}:`, error);
+      }
+    });
+    
+    if (textParts.length === 0) {
+      throw new Error('No valid assistant message content found');
+    }
+    
+    // Join paragraphs with double line breaks to preserve structure
+    return textParts.join('\n\n');
+  } catch (error) {
+    console.error('Failed to extract assistant message:', error);
+    throw new Error(`Assistant message extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
 }
 
 /**
@@ -106,45 +134,79 @@ export function extractMessageId(element: HTMLElement): string | null {
  * Returns an array of conversation messages in chronological order
  */
 export function parseConversation(): ConversationMessage[] {
-  // Find all message elements on the page
-  const messageElements = document.querySelectorAll(SELECTORS.messageElements);
-  const messages: ConversationMessage[] = [];
-  
-  messageElements.forEach(element => {
-    if (!(element instanceof HTMLElement)) {
-      return;
+  try {
+    // Find all message elements on the page
+    const messageElements = document.querySelectorAll(SELECTORS.messageElements);
+    
+    if (messageElements.length === 0) {
+      throw new Error('No conversation messages found on the page');
     }
     
-    const role = extractMessageRole(element);
-    if (!role) {
-      return;
+    const messages: ConversationMessage[] = [];
+    const errors: string[] = [];
+    
+    messageElements.forEach((element, index) => {
+      try {
+        if (!(element instanceof HTMLElement)) {
+          errors.push(`Element ${index} is not an HTMLElement`);
+          return;
+        }
+        
+        const role = extractMessageRole(element);
+        if (!role) {
+          errors.push(`Element ${index} has no valid role`);
+          return;
+        }
+        
+        let content: string;
+        
+        // Extract content based on message role
+        try {
+          if (role === 'user') {
+            content = extractUserMessage(element);
+          } else {
+            content = extractAssistantMessage(element);
+          }
+        } catch (error) {
+          errors.push(`Failed to extract content from ${role} message ${index}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+          return;
+        }
+        
+        // Skip empty messages but log them
+        if (!content.trim()) {
+          console.warn(`Empty ${role} message at index ${index}`);
+          return;
+        }
+        
+        // Create message object
+        const message: ConversationMessage = {
+          role,
+          content: content.trim()
+          // Note: timestamp is optional and not available from DOM structure
+        };
+        
+        messages.push(message);
+      } catch (error) {
+        errors.push(`Error processing message ${index}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      }
+    });
+    
+    // Log any errors encountered during parsing
+    if (errors.length > 0) {
+      console.warn('DOM parsing encountered errors:', errors);
     }
     
-    let content: string;
-    
-    // Extract content based on message role
-    if (role === 'user') {
-      content = extractUserMessage(element);
-    } else {
-      content = extractAssistantMessage(element);
+    if (messages.length === 0) {
+      throw new Error('No valid conversation messages could be extracted from the page');
     }
     
-    // Skip empty messages
-    if (!content.trim()) {
-      return;
-    }
+    console.log(`Successfully parsed ${messages.length} messages (${errors.length} errors encountered)`);
+    return messages;
     
-    // Create message object
-    const message: ConversationMessage = {
-      role,
-      content: content.trim()
-      // Note: timestamp is optional and not available from DOM structure
-    };
-    
-    messages.push(message);
-  });
-  
-  return messages;
+  } catch (error) {
+    console.error('Failed to parse conversation:', error);
+    throw new Error(`DOM parsing failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
 }
 
 /**

@@ -341,7 +341,7 @@ body::before {
   position: relative;
 }
 
-.status-message, .error-message {
+.status-message, .warning-message, .error-message {
   text-align: center;
   font-size: 13px;
   padding: 12px 16px;
@@ -358,6 +358,13 @@ body::before {
   color: #6bcf7f;
   border: 1px solid rgba(40, 167, 69, 0.3);
   box-shadow: 0 2px 8px rgba(40, 167, 69, 0.1);
+}
+
+.warning-message {
+  background: rgba(255, 193, 7, 0.15);
+  color: #fff3cd;
+  border: 1px solid rgba(255, 193, 7, 0.3);
+  box-shadow: 0 2px 8px rgba(255, 193, 7, 0.1);
 }
 
 .error-message {

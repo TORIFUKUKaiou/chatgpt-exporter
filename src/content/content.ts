@@ -47,34 +47,50 @@ async function waitForConversationLoad(maxWaitTime: number = 5000): Promise<bool
 async function extractConversationData(): Promise<ConversationMessage[]> {
   // First validate we're on the right domain
   if (!validateDomain()) {
-    throw new Error('This extension only works on chatgpt.com');
+    throw new Error('This extension only works on chatgpt.com. Please navigate to ChatGPT first.');
   }
   
   // Wait for content to load if needed
   const isLoaded = await waitForConversationLoad();
   if (!isLoaded) {
-    throw new Error('Conversation content is still loading. Please wait and try again.');
+    throw new Error('Conversation content is still loading. Please wait a moment and try again.');
   }
   
   // Validate we're on a ChatGPT page with conversation content
   if (!validateChatGPTPage()) {
-    throw new Error('No conversation found on this page. Please navigate to a ChatGPT conversation.');
+    throw new Error('No conversation found on this page. Please navigate to a ChatGPT conversation first.');
   }
   
   // Get conversation statistics to check for content
   const stats = getConversationStats();
   if (!stats.hasContent) {
-    throw new Error('No conversation messages found. Please start a conversation first.');
+    throw new Error('No conversation messages found. Please start a conversation with ChatGPT first.');
   }
   
-  // Parse the conversation
-  const messages = parseConversation();
+  // Parse the conversation with detailed error handling
+  let messages: ConversationMessage[];
+  try {
+    messages = parseConversation();
+  } catch (error) {
+    console.error('DOM parsing failed:', error);
+    throw new Error('Failed to parse conversation content. The page may still be loading or the structure has changed.');
+  }
   
   if (messages.length === 0) {
-    throw new Error('Unable to extract conversation messages. The page structure may have changed.');
+    throw new Error('No conversation messages could be extracted. Please refresh the page and try again.');
   }
   
-  return messages;
+  // Validate message content
+  const validMessages = messages.filter(msg => msg.content && msg.content.trim().length > 0);
+  if (validMessages.length === 0) {
+    throw new Error('All conversation messages appear to be empty. Please check the conversation and try again.');
+  }
+  
+  if (validMessages.length < messages.length) {
+    console.warn(`Filtered out ${messages.length - validMessages.length} empty messages`);
+  }
+  
+  return validMessages;
 }
 
 /**
@@ -87,44 +103,71 @@ async function handleMessage(
   sendResponse: (response: ChromeResponse) => void
 ): Promise<void> {
   try {
+    console.log('Content script received message:', message.action);
+    
     switch (message.action) {
       case 'export':
-        // Extract conversation data for export
-        const conversationData = await extractConversationData();
-        sendResponse({
-          success: true,
-          data: conversationData
-        });
+        try {
+          // Extract conversation data for export
+          const conversationData = await extractConversationData();
+          console.log(`Successfully extracted ${conversationData.length} messages`);
+          
+          sendResponse({
+            success: true,
+            data: conversationData
+          });
+        } catch (error) {
+          console.error('Export extraction failed:', error);
+          const errorMessage = error instanceof Error ? error.message : 'Failed to extract conversation data';
+          
+          sendResponse({
+            success: false,
+            error: errorMessage
+          });
+        }
         break;
         
       case 'validateDomain':
-        // Validate current domain
-        const isValidDomain = validateDomain();
-        const isValidPage = isValidDomain && validateChatGPTPage();
-        
-        sendResponse({
-          success: true,
-          data: {
-            isValidDomain,
-            isValidPage,
-            stats: isValidDomain ? getConversationStats() : null
-          }
-        });
+        try {
+          // Validate current domain and page
+          const isValidDomain = validateDomain();
+          const isValidPage = isValidDomain && validateChatGPTPage();
+          const stats = isValidDomain ? getConversationStats() : null;
+          
+          console.log('Domain validation result:', { isValidDomain, isValidPage, stats });
+          
+          sendResponse({
+            success: true,
+            data: {
+              isValidDomain,
+              isValidPage,
+              stats
+            }
+          });
+        } catch (error) {
+          console.error('Domain validation error:', error);
+          sendResponse({
+            success: false,
+            error: 'Failed to validate page content'
+          });
+        }
         break;
         
       default:
+        console.warn('Unknown message action:', message.action);
         sendResponse({
           success: false,
-          error: `Unknown action: ${message.action}`
+          error: `Unknown action: ${message.action}. Please refresh the page and try again.`
         });
     }
   } catch (error) {
-    // Handle errors and send appropriate response
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    // Handle unexpected errors
+    console.error('Unexpected error in message handler:', error);
+    const errorMessage = error instanceof Error ? error.message : 'An unexpected error occurred';
     
     sendResponse({
       success: false,
-      error: errorMessage
+      error: `Content script error: ${errorMessage}`
     });
   }
 }

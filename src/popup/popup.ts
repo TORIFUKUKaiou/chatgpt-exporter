@@ -11,6 +11,7 @@ let formatRadios: NodeListOf<HTMLInputElement>;
 let exportButton: HTMLButtonElement;
 let statusElement: HTMLElement;
 let errorElement: HTMLElement;
+let warningElement: HTMLElement;
 
 /**
  * Load settings from Chrome storage
@@ -19,7 +20,7 @@ let errorElement: HTMLElement;
 export async function loadSettings(): Promise<ExportSettings> {
   try {
     const result = await chrome.storage.sync.get(['settings']);
-    const settings: ExportSettings = result.settings || { format: 'md' };
+    const settings: ExportSettings = result['settings'] || { format: 'md' };
     return settings;
   } catch (error) {
     console.error('Failed to load settings:', error);
@@ -51,6 +52,7 @@ export async function handleExport(): Promise<void> {
     setExportButtonState(true);
     showStatus('Exporting conversation...');
     clearError();
+    clearWarning();
 
     // Get current settings
     const settings = await getCurrentSettings();
@@ -58,14 +60,29 @@ export async function handleExport(): Promise<void> {
     // Get active tab
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     
-    if (!tab.id) {
-      throw new Error('No active tab found');
+    if (!tab || !tab.id) {
+      throw new Error('No active tab found. Please refresh the page and try again.');
+    }
+
+    if (!tab.url) {
+      throw new Error('Unable to access current page. Please refresh and try again.');
     }
 
     // Validate domain first
-    const domainValid = await validateCurrentDomain(tab.id);
-    if (!domainValid) {
-      throw new Error('This extension only works on chatgpt.com');
+    if (!tab.url.includes('chatgpt.com')) {
+      throw new Error('This extension only works on chatgpt.com. Please navigate to ChatGPT first.');
+    }
+
+    // Validate domain and page content via content script
+    let domainValidation;
+    try {
+      domainValidation = await validateCurrentDomain(tab.id);
+    } catch (error) {
+      throw new Error('Unable to connect to page content. Please refresh the page and try again.');
+    }
+
+    if (!domainValidation) {
+      throw new Error('This extension only works on ChatGPT conversation pages. Please navigate to a conversation first.');
     }
 
     // Send export message to content script
@@ -74,11 +91,21 @@ export async function handleExport(): Promise<void> {
       data: { settings }
     };
 
-    const response: ChromeResponse = await chrome.tabs.sendMessage(tab.id, message);
+    let response: ChromeResponse;
+    try {
+      response = await chrome.tabs.sendMessage(tab.id, message);
+    } catch (error) {
+      throw new Error('Unable to access page content. Please refresh the page and try again.');
+    }
     
     if (response.success && response.data) {
       console.log('Conversation data extracted:', response.data);
       console.log(`Found ${response.data.length} messages`);
+      
+      // Validate that we have messages to export
+      if (!response.data || response.data.length === 0) {
+        throw new Error('No conversation messages found. Please start a conversation first.');
+      }
       
       // Generate export content based on selected format
       const messages = response.data;
@@ -86,29 +113,40 @@ export async function handleExport(): Promise<void> {
       let filename: string;
       let mimeType: string;
       
-      if (settings.format === 'json') {
-        const exportData = exportToJSON(messages);
-        content = JSON.stringify(exportData, null, 2);
-        filename = generateExportFilename('json');
-        mimeType = getMimeType('json');
-      } else {
-        content = exportToMarkdown(messages);
-        filename = generateExportFilename('md');
-        mimeType = getMimeType('md');
+      try {
+        if (settings.format === 'json') {
+          const exportData = exportToJSON(messages);
+          content = JSON.stringify(exportData, null, 2);
+          filename = generateExportFilename('json');
+          mimeType = getMimeType('json');
+        } else {
+          content = exportToMarkdown(messages);
+          filename = generateExportFilename('md');
+          mimeType = getMimeType('md');
+        }
+      } catch (error) {
+        throw new Error('Failed to generate export content. Please try again.');
       }
       
       // Trigger download
-      downloadFile(content, filename, mimeType);
+      try {
+        downloadFile(content, filename, mimeType);
+      } catch (error) {
+        throw new Error('Failed to download file. Please check your browser settings and try again.');
+      }
       
       showStatus(`Successfully exported ${messages.length} messages as ${settings.format.toUpperCase()}!`);
       // Auto-clear success message after 5 seconds
       setTimeout(() => clearStatus(), 5000);
     } else {
-      throw new Error(response.error || 'Export failed');
+      // Handle specific error messages from content script
+      const errorMessage = response.error || 'Export failed for unknown reason';
+      throw new Error(errorMessage);
     }
   } catch (error) {
     console.error('Export failed:', error);
-    showError(error instanceof Error ? error.message : 'Export failed. Please try again.');
+    const errorMessage = error instanceof Error ? error.message : 'Export failed. Please try again.';
+    showError(errorMessage);
   } finally {
     setExportButtonState(false);
   }
@@ -123,8 +161,8 @@ export async function updateUI(): Promise<void> {
     // Get current tab
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     
-    if (!tab.id || !tab.url) {
-      disableExport('Unable to access current tab');
+    if (!tab || !tab.id || !tab.url) {
+      disableExport('Unable to access current tab. Please refresh the page and try again.');
       return;
     }
 
@@ -132,8 +170,21 @@ export async function updateUI(): Promise<void> {
     const isValidDomain = tab.url.includes('chatgpt.com');
     
     if (!isValidDomain) {
-      disableExport('This extension only works on chatgpt.com');
+      disableExport('This extension only works on chatgpt.com. Please navigate to ChatGPT to use this extension.');
       return;
+    }
+
+    // Try to validate the page content via content script
+    try {
+      const domainValidation = await validateCurrentDomain(tab.id);
+      if (!domainValidation) {
+        disableExport('Unable to access ChatGPT page content. Please refresh the page and try again.');
+        return;
+      }
+    } catch (error) {
+      // Content script might not be loaded yet, show warning but allow functionality
+      console.warn('Content script validation failed:', error);
+      showWarning('Extension may not work properly. Please refresh the page if you encounter issues.');
     }
 
     // Enable export functionality
@@ -145,7 +196,7 @@ export async function updateUI(): Promise<void> {
     
   } catch (error) {
     console.error('Failed to update UI:', error);
-    disableExport('Failed to initialize extension');
+    disableExport('Failed to initialize extension. Please refresh the page and try again.');
   }
 }
 
@@ -176,10 +227,17 @@ async function validateCurrentDomain(tabId: number): Promise<boolean> {
   try {
     const message: ChromeMessage = { action: 'validateDomain' };
     const response: ChromeResponse = await chrome.tabs.sendMessage(tabId, message);
-    return response.success;
+    
+    if (response.success && response.data) {
+      // Check both domain and page validity
+      return response.data.isValidDomain && response.data.isValidPage;
+    }
+    
+    return false;
   } catch (error) {
     console.error('Domain validation failed:', error);
-    return false;
+    // If content script is not available, we can't validate
+    throw error;
   }
 }
 
@@ -192,6 +250,7 @@ function enableExport(): void {
     exportButton.textContent = 'Export Conversation';
   }
   clearError();
+  clearWarning();
 }
 
 /**
@@ -256,6 +315,26 @@ function clearError(): void {
 }
 
 /**
+ * Show warning message
+ */
+function showWarning(message: string): void {
+  if (warningElement) {
+    warningElement.textContent = message;
+    warningElement.style.display = 'block';
+  }
+}
+
+/**
+ * Clear warning message
+ */
+function clearWarning(): void {
+  if (warningElement) {
+    warningElement.textContent = '';
+    warningElement.style.display = 'none';
+  }
+}
+
+/**
  * Handle format selection change
  */
 function handleFormatChange(): void {
@@ -276,6 +355,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   exportButton = document.getElementById('export-btn') as HTMLButtonElement;
   statusElement = document.getElementById('export-status') as HTMLElement;
   errorElement = document.getElementById('error-message') as HTMLElement;
+  warningElement = document.getElementById('warning-message') as HTMLElement;
   
   // Add event listeners
   if (exportButton) {
