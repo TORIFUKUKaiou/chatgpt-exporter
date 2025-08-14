@@ -95,7 +95,7 @@
   - Verify error handling scenarios
   - _Requirements: 4.1_
 
-- [ ] 14. Test end-to-end functionality
+- [x] 14. Test end-to-end functionality
   - Test complete export flow on actual ChatGPT conversations
   - Verify Markdown format output matches requirements specification
   - Verify JSON format output with correct metadata structure
