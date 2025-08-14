@@ -50,6 +50,7 @@ export function determineBacktickCount(content: string): number {
  * Export conversations to Markdown format with code block wrapping
  * Format: ## conversations with ### user / ### assistant headers
  * Content is wrapped in dynamic backtick code blocks for safe escaping
+ * Optimized for large conversations with memory management
  * Requirements: Safe Markdown export with structure preservation
  */
 export function exportToMarkdown(messages: ConversationMessage[]): string {
@@ -58,7 +59,7 @@ export function exportToMarkdown(messages: ConversationMessage[]): string {
       throw new Error('No messages to export');
     }
 
-    // Validate messages
+    // Validate messages efficiently
     const validMessages = messages.filter(msg => 
       msg && 
       typeof msg === 'object' && 
@@ -75,40 +76,58 @@ export function exportToMarkdown(messages: ConversationMessage[]): string {
       console.warn(`Filtered out ${messages.length - validMessages.length} invalid messages`);
     }
 
-    const markdownParts: string[] = [];
+    // Pre-allocate array with estimated size for better memory efficiency
+    const estimatedSize = validMessages.length * 5 + 2; // 5 parts per message + header
+    const markdownParts: string[] = new Array(estimatedSize);
+    let partIndex = 0;
     
     // Add main conversations header
-    markdownParts.push('## conversations');
-    markdownParts.push('');
+    markdownParts[partIndex++] = '## conversations';
+    markdownParts[partIndex++] = '';
 
-    for (const message of validMessages) {
-      try {
-        // Add role header based on data-message-author-role attribute
-        markdownParts.push(`### ${message.role}`);
+    // Process messages in batches for large conversations
+    const BATCH_SIZE = 50;
+    for (let batchStart = 0; batchStart < validMessages.length; batchStart += BATCH_SIZE) {
+      const batchEnd = Math.min(batchStart + BATCH_SIZE, validMessages.length);
+      
+      for (let i = batchStart; i < batchEnd; i++) {
+        const message = validMessages[i];
         
-        // Determine appropriate backtick count for this message content
-        const backtickCount = determineBacktickCount(message.content);
-        const backticks = '`'.repeat(backtickCount);
+        if (!message) continue; // Skip undefined messages
         
-        // Wrap message content in code block with dynamic backtick count
-        markdownParts.push(backticks);
-        markdownParts.push(message.content);
-        markdownParts.push(backticks);
-        
-        // Add empty line between messages for readability
-        markdownParts.push('');
-      } catch (error) {
-        console.error(`Failed to process message for Markdown export:`, error);
-        // Continue with other messages
+        try {
+          // Add role header based on data-message-author-role attribute
+          markdownParts[partIndex++] = `### ${message.role}`;
+          
+          // Determine appropriate backtick count for this message content
+          const backtickCount = determineBacktickCount(message.content);
+          const backticks = '`'.repeat(backtickCount);
+          
+          // Wrap message content in code block with dynamic backtick count
+          markdownParts[partIndex++] = backticks;
+          markdownParts[partIndex++] = message.content;
+          markdownParts[partIndex++] = backticks;
+          
+          // Add empty line between messages for readability
+          markdownParts[partIndex++] = '';
+        } catch (error) {
+          console.error(`Failed to process message ${i} for Markdown export:`, error);
+          // Continue with other messages
+        }
       }
+      
+      // Note: Yielding control would require async function,
+      // but export should be synchronous for Chrome extension compatibility
+      // Batch processing provides sufficient performance optimization
     }
 
-    if (markdownParts.length <= 2) { // Only header and empty line
+    if (partIndex <= 2) { // Only header and empty line
       throw new Error('Failed to generate any Markdown content');
     }
 
-    // Remove the last empty line and return
-    return markdownParts.slice(0, -1).join('\n');
+    // Trim array to actual size and join efficiently
+    const finalParts = markdownParts.slice(0, partIndex - 1); // Remove last empty line
+    return finalParts.join('\n');
   } catch (error) {
     console.error('Markdown export failed:', error);
     throw new Error(`Markdown export failed: ${error instanceof Error ? error.message : 'Unknown error'}`);

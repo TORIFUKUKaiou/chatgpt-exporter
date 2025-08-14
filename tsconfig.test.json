@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": false,
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "noUncheckedIndexedAccess": false,
+    "types": ["vitest/globals", "jsdom", "chrome"]
+  },
+  "include": [
+    "src/**/__tests__/**/*",
+    "src/**/*.test.ts"
+  ]
+}

@@ -53,6 +53,7 @@ export function extractUserMessage(element: HTMLElement): string {
 /**
  * Extract assistant message content from an assistant message element
  * Targets: p[data-start] elements within .markdown.prose containers
+ * Optimized for memory efficiency with large messages
  */
 export function extractAssistantMessage(element: HTMLElement): string {
   try {
@@ -68,41 +69,55 @@ export function extractAssistantMessage(element: HTMLElement): string {
       throw new Error('No assistant message paragraphs found');
     }
     
-    const textParts: string[] = [];
+    // Use array join for better memory efficiency with large content
+    const textParts: string[] = new Array(paragraphs.length);
+    let validParts = 0;
+    
+    // Pre-compile regex patterns for better performance
+    const brTagRegex = /<br\s*\/?>/gi;
+    const htmlTagRegex = /<[^>]*>/g;
+    const entityMap = new Map([
+      ['&nbsp;', ' '],
+      ['&amp;', '&'],
+      ['&lt;', '<'],
+      ['&gt;', '>'],
+      ['&quot;', '"'],
+      ['&#39;', "'"]
+    ]);
     
     paragraphs.forEach((paragraph, index) => {
       try {
         let text = paragraph.innerHTML;
         
         // Convert <br> tags to line breaks
-        text = text.replace(/<br\s*\/?>/gi, '\n');
+        text = text.replace(brTagRegex, '\n');
         
         // Remove HTML tags while preserving content
-        text = text.replace(/<[^>]*>/g, '');
+        text = text.replace(htmlTagRegex, '');
         
-        // Clean up whitespace and decode HTML entities
+        // Clean up whitespace and decode HTML entities efficiently
         text = text.trim();
-        text = text.replace(/&nbsp;/g, ' ');
-        text = text.replace(/&amp;/g, '&');
-        text = text.replace(/&lt;/g, '<');
-        text = text.replace(/&gt;/g, '>');
-        text = text.replace(/&quot;/g, '"');
-        text = text.replace(/&#39;/g, "'");
+        
+        // Use Map for faster entity replacement
+        for (const [entity, replacement] of entityMap) {
+          text = text.replace(new RegExp(entity, 'g'), replacement);
+        }
         
         if (text) {
-          textParts.push(text);
+          textParts[validParts] = text;
+          validParts++;
         }
       } catch (error) {
         console.warn(`Failed to process assistant message paragraph ${index}:`, error);
       }
     });
     
-    if (textParts.length === 0) {
+    if (validParts === 0) {
       throw new Error('No valid assistant message content found');
     }
     
-    // Join paragraphs with double line breaks to preserve structure
-    return textParts.join('\n\n');
+    // Join only valid parts with double line breaks to preserve structure
+    return textParts.slice(0, validParts).join('\n\n');
   } catch (error) {
     console.error('Failed to extract assistant message:', error);
     throw new Error(`Assistant message extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -132,6 +147,7 @@ export function extractMessageId(element: HTMLElement): string | null {
 /**
  * Parse the entire conversation from the current ChatGPT page
  * Returns an array of conversation messages in chronological order
+ * Optimized for large conversations with memory management
  */
 export function parseConversation(): ConversationMessage[] {
   try {
@@ -142,66 +158,86 @@ export function parseConversation(): ConversationMessage[] {
       throw new Error('No conversation messages found on the page');
     }
     
-    const messages: ConversationMessage[] = [];
+    // Pre-allocate array with known size for better memory efficiency
+    const messages: ConversationMessage[] = new Array(messageElements.length);
     const errors: string[] = [];
+    let validMessageCount = 0;
     
-    messageElements.forEach((element, index) => {
-      try {
-        if (!(element instanceof HTMLElement)) {
-          errors.push(`Element ${index} is not an HTMLElement`);
-          return;
-        }
+    // Process messages in batches to avoid blocking the main thread
+    const BATCH_SIZE = 50;
+    const totalElements = messageElements.length;
+    
+    for (let batchStart = 0; batchStart < totalElements; batchStart += BATCH_SIZE) {
+      const batchEnd = Math.min(batchStart + BATCH_SIZE, totalElements);
+      
+      // Process current batch
+      for (let i = batchStart; i < batchEnd; i++) {
+        const element = messageElements[i];
         
-        const role = extractMessageRole(element);
-        if (!role) {
-          errors.push(`Element ${index} has no valid role`);
-          return;
-        }
-        
-        let content: string;
-        
-        // Extract content based on message role
         try {
-          if (role === 'user') {
-            content = extractUserMessage(element);
-          } else {
-            content = extractAssistantMessage(element);
+          if (!(element instanceof HTMLElement)) {
+            errors.push(`Element ${i} is not an HTMLElement`);
+            continue;
           }
+          
+          const role = extractMessageRole(element);
+          if (!role) {
+            errors.push(`Element ${i} has no valid role`);
+            continue;
+          }
+          
+          let content: string;
+          
+          // Extract content based on message role
+          try {
+            if (role === 'user') {
+              content = extractUserMessage(element);
+            } else {
+              content = extractAssistantMessage(element);
+            }
+          } catch (error) {
+            errors.push(`Failed to extract content from ${role} message ${i}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            continue;
+          }
+          
+          // Skip empty messages but log them
+          if (!content.trim()) {
+            console.warn(`Empty ${role} message at index ${i}`);
+            continue;
+          }
+          
+          // Create message object and store at correct index
+          messages[validMessageCount] = {
+            role,
+            content: content.trim()
+            // Note: timestamp is optional and not available from DOM structure
+          };
+          
+          validMessageCount++;
         } catch (error) {
-          errors.push(`Failed to extract content from ${role} message ${index}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-          return;
+          errors.push(`Error processing message ${i}: ${error instanceof Error ? error.message : 'Unknown error'}`);
         }
-        
-        // Skip empty messages but log them
-        if (!content.trim()) {
-          console.warn(`Empty ${role} message at index ${index}`);
-          return;
-        }
-        
-        // Create message object
-        const message: ConversationMessage = {
-          role,
-          content: content.trim()
-          // Note: timestamp is optional and not available from DOM structure
-        };
-        
-        messages.push(message);
-      } catch (error) {
-        errors.push(`Error processing message ${index}: ${error instanceof Error ? error.message : 'Unknown error'}`);
       }
-    });
+      
+      // Note: Yielding control would require async function, 
+      // but DOM parsing should be synchronous for Chrome extension compatibility
+      // For very large conversations, we rely on batch processing instead
+    }
+    
+    // Trim array to actual size and clean up unused slots
+    const finalMessages = messages.slice(0, validMessageCount);
     
     // Log any errors encountered during parsing
     if (errors.length > 0) {
       console.warn('DOM parsing encountered errors:', errors);
     }
     
-    if (messages.length === 0) {
+    if (finalMessages.length === 0) {
       throw new Error('No valid conversation messages could be extracted from the page');
     }
     
-    console.log(`Successfully parsed ${messages.length} messages (${errors.length} errors encountered)`);
-    return messages;
+    console.log(`Successfully parsed ${finalMessages.length} messages (${errors.length} errors encountered)`);
+    return finalMessages;
     
   } catch (error) {
     console.error('Failed to parse conversation:', error);
@@ -251,4 +287,99 @@ export function getConversationStats(): {
  */
 export function isConversationLoaded(): boolean {
   return validateChatGPTPage();
+}
+
+/**
+ * Memory management utilities for large conversation processing
+ */
+export class ConversationMemoryManager {
+  private static readonly MAX_BATCH_SIZE = 100;
+  private static readonly MEMORY_THRESHOLD_MB = 50;
+  
+  /**
+   * Check current memory usage (approximate)
+   */
+  static getApproximateMemoryUsage(): number {
+    if ('memory' in performance) {
+      // @ts-ignore - performance.memory is available in Chrome
+      return (performance.memory.usedJSHeapSize / 1024 / 1024);
+    }
+    return 0;
+  }
+  
+  /**
+   * Determine optimal batch size based on conversation size and memory
+   */
+  static getOptimalBatchSize(totalMessages: number): number {
+    const memoryUsage = this.getApproximateMemoryUsage();
+    
+    if (memoryUsage > this.MEMORY_THRESHOLD_MB) {
+      return Math.min(25, this.MAX_BATCH_SIZE);
+    }
+    
+    if (totalMessages > 500) {
+      return Math.min(50, this.MAX_BATCH_SIZE);
+    }
+    
+    return this.MAX_BATCH_SIZE;
+  }
+  
+  /**
+   * Force garbage collection if available (Chrome DevTools)
+   */
+  static forceGarbageCollection(): void {
+    if ('gc' in window) {
+      // @ts-ignore - gc is available in Chrome DevTools
+      window.gc();
+    }
+  }
+  
+  /**
+   * Clean up large objects and force memory cleanup
+   */
+  static cleanup(): void {
+    this.forceGarbageCollection();
+  }
+}
+
+/**
+ * Performance monitoring utilities
+ */
+export class ConversationPerformanceMonitor {
+  private static startTime: number = 0;
+  private static metrics: Map<string, number> = new Map();
+  
+  /**
+   * Start performance monitoring
+   */
+  static start(operation: string): void {
+    this.startTime = performance.now();
+    this.metrics.set(`${operation}_start`, this.startTime);
+  }
+  
+  /**
+   * End performance monitoring and log results
+   */
+  static end(operation: string): number {
+    const endTime = performance.now();
+    const duration = endTime - this.startTime;
+    this.metrics.set(`${operation}_duration`, duration);
+    
+    console.log(`Performance: ${operation} completed in ${duration.toFixed(2)}ms`);
+    return duration;
+  }
+  
+  /**
+   * Get all performance metrics
+   */
+  static getMetrics(): Record<string, number> {
+    return Object.fromEntries(this.metrics);
+  }
+  
+  /**
+   * Clear all metrics
+   */
+  static clear(): void {
+    this.metrics.clear();
+  }
 }

@@ -8,7 +8,9 @@ import {
   parseConversation, 
   validateChatGPTPage, 
   isConversationLoaded,
-  getConversationStats 
+  getConversationStats,
+  ConversationMemoryManager,
+  ConversationPerformanceMonitor
 } from '../utils/dom-parser';
 import { ChromeMessage, ChromeResponse, ConversationMessage, ExportError } from '../types/types';
 
@@ -67,10 +69,17 @@ async function extractConversationData(): Promise<ConversationMessage[]> {
     throw new Error('No conversation messages found. Please start a conversation with ChatGPT first.');
   }
   
-  // Parse the conversation with detailed error handling
+  // Parse the conversation with detailed error handling and performance monitoring
   let messages: ConversationMessage[];
   try {
+    ConversationPerformanceMonitor.start('conversation_parsing');
     messages = parseConversation();
+    ConversationPerformanceMonitor.end('conversation_parsing');
+    
+    // Clean up memory for large conversations
+    if (messages.length > 100) {
+      ConversationMemoryManager.cleanup();
+    }
   } catch (error) {
     console.error('DOM parsing failed:', error);
     throw new Error('Failed to parse conversation content. The page may still be loading or the structure has changed.');

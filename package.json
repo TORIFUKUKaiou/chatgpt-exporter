@@ -4,12 +4,16 @@
   "description": "Chrome extension to export ChatGPT conversations in Markdown or JSON format",
   "scripts": {
     "build": "NODE_ENV=production node build.js",
+    "build:dev": "NODE_ENV=development node build.js",
     "dev": "node build.js --watch",
     "type-check": "tsc --noEmit",
     "clean": "rm -rf dist",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "package": "npm run clean && npm run build && node scripts/package.js",
+    "analyze": "npm run build && node scripts/analyze.js",
+    "validate": "npm run type-check && npm run test && npm run build"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.268",
