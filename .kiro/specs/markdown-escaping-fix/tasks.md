@@ -8,19 +8,19 @@ ChatGPT Export ExtensionのMarkdown出力において、ユーザーコンテン
 
 ### Phase 1: Core Implementation
 
-- [ ] 1. Implement backtick detection utility function
+- [x] 1. Implement backtick detection utility function
   - Create `findMaxConsecutiveBackticks()` function in export.ts
   - Add regex-based detection for consecutive backticks in content
   - Handle edge cases like empty strings and null values
   - _Requirements: Security fix for Markdown structure corruption_
 
-- [ ] 2. Implement dynamic backtick count determination
+- [x] 2. Implement dynamic backtick count determination
   - Create `determineBacktickCount()` function in export.ts
   - Implement `Math.max(4, maxConsecutiveBackticks + 1)` logic
   - Ensure minimum 4 backticks for standard cases
   - _Requirements: Flexible escaping for all content types_
 
-- [ ] 3. Rewrite exportToMarkdown() function with code block wrapping
+- [x] 3. Rewrite exportToMarkdown() function with code block wrapping
   - Modify existing `exportToMarkdown()` function in export.ts
   - Integrate backtick count determination for each message
   - Wrap message content with dynamic backtick code blocks
@@ -30,7 +30,7 @@ ChatGPT Export ExtensionのMarkdown出力において、ユーザーコンテン
 
 ### Phase 2: Testing and Validation
 
-- [ ] 4. Create comprehensive test cases for edge scenarios
+- [x] 4. Create comprehensive test cases for edge scenarios
   - Test basic text without Markdown syntax
   - Test content with # headers that would break structure
   - Test content with 3-backtick code blocks
@@ -38,7 +38,7 @@ ChatGPT Export ExtensionのMarkdown出力において、ユーザーコンテン
   - Test empty messages and null content
   - _Requirements: Ensure robustness across all input types_
 
-- [ ] 5. Validate output format and integration
+- [x] 5. Validate output format and integration
   - Verify ## conversations header is preserved
   - Verify ### user/assistant headers are preserved
   - Verify message content is properly escaped in code blocks

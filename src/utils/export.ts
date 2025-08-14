@@ -6,9 +6,51 @@
 import type { ConversationMessage, ExportData } from '../types/types';
 
 /**
- * Export conversations to Markdown format
+ * Find the maximum number of consecutive backticks in content
+ * Used for determining safe backtick count for code block escaping
+ * Requirements: Security fix for Markdown structure corruption
+ */
+export function findMaxConsecutiveBackticks(content: string): number {
+  // Handle edge cases: null, undefined, or empty strings
+  if (!content || typeof content !== 'string') {
+    return 0;
+  }
+
+  // Use regex to find all sequences of consecutive backticks
+  const backtickMatches = content.match(/`+/g);
+  
+  // If no backticks found, return 0
+  if (!backtickMatches) {
+    return 0;
+  }
+
+  // Find the maximum length among all backtick sequences
+  return Math.max(...backtickMatches.map(match => match.length));
+}
+
+/**
+ * Determine the appropriate number of backticks for code block escaping
+ * Uses minimum 4 backticks, or max consecutive backticks + 1 if higher
+ * Requirements: Flexible escaping for all content types
+ */
+export function determineBacktickCount(content: string): number {
+  // Handle edge cases: null, undefined, or empty strings
+  if (!content || typeof content !== 'string') {
+    return 4; // Default minimum for safety
+  }
+
+  // Find the maximum consecutive backticks in the content
+  const maxConsecutiveBackticks = findMaxConsecutiveBackticks(content);
+  
+  // Return max(4, maxConsecutiveBackticks + 1) to ensure safe escaping
+  return Math.max(4, maxConsecutiveBackticks + 1);
+}
+
+/**
+ * Export conversations to Markdown format with code block wrapping
  * Format: ## conversations with ### user / ### assistant headers
- * Requirements: 1.3
+ * Content is wrapped in dynamic backtick code blocks for safe escaping
+ * Requirements: Safe Markdown export with structure preservation
  */
 export function exportToMarkdown(messages: ConversationMessage[]): string {
   if (!messages || messages.length === 0) {
@@ -25,8 +67,14 @@ export function exportToMarkdown(messages: ConversationMessage[]): string {
     // Add role header based on data-message-author-role attribute
     markdownParts.push(`### ${message.role}`);
     
-    // Add message content with proper line breaks
+    // Determine appropriate backtick count for this message content
+    const backtickCount = determineBacktickCount(message.content);
+    const backticks = '`'.repeat(backtickCount);
+    
+    // Wrap message content in code block with dynamic backtick count
+    markdownParts.push(backticks);
     markdownParts.push(message.content);
+    markdownParts.push(backticks);
     
     // Add empty line between messages for readability
     markdownParts.push('');
