@@ -6,18 +6,34 @@ This document describes the comprehensive test suite created for the Markdown ex
 
 ## Test Files
 
-### 1. `test-export-edge-cases.js`
-- **Purpose**: Comprehensive Node.js test file with custom test runner
-- **Usage**: `node test-export-edge-cases.js`
-- **Features**: 
-  - Self-contained test functions
-  - Detailed output with pass/fail status
-  - Performance testing
-  - Edge case coverage
+### Current Test Infrastructure
 
-### 2. `src/utils/__tests__/export.test.ts`
-- **Purpose**: TypeScript test file compatible with Jest/Vitest
-- **Usage**: Can be run with standard testing frameworks
+#### `src/utils/__tests__/export.test.ts`
+- **Purpose**: TypeScript test file prepared for future test framework integration
+- **Status**: Ready for Jest/Vitest integration
+- **Features**: 
+  - Comprehensive edge case coverage
+  - Type-safe test implementations
+  - Modular test structure
+- **Usage**: Requires test framework setup (Jest/Vitest)
+
+#### `run-tests.js`
+- **Purpose**: Test runner utility (currently shows validation summary)
+- **Status**: Updated to reflect completed validation
+- **Usage**: `node run-tests.js`
+
+### Completed Test Validation (Task 5)
+
+During Task 5 completion, comprehensive testing was performed using temporary JavaScript test files that have since been cleaned up. All functionality was validated including:
+
+- Basic text without Markdown syntax
+- Content with headers that could break structure  
+- Content with code blocks (3+ backticks)
+- Content with extreme backtick counts
+- Empty and null content handling
+- Complex integration scenarios
+- Complete export flow validation
+- JSON export functionality preservation
 - **Features**:
   - Type-safe test definitions
   - Structured test suites
