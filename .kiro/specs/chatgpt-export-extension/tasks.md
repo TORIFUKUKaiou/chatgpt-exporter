@@ -82,7 +82,7 @@
   - Display appropriate English error messages when button clicked on non-ChatGPT sites
   - _Requirements: 5.3, 6.1_
 
-- [ ] 12. Create background service worker
+- [x] 12. Create background service worker
   - Implement background.ts for extension lifecycle management
   - Handle extension installation and updates
   - Manage cross-component communication if needed
