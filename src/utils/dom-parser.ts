@@ -2649,7 +2649,21 @@ function extractAssistantMessagePrimary(element: HTMLElement): {
   }
   
   // Find all content elements with data-start attribute (enhanced to include headings, tables, lists, semantic elements)
-  const contentElements = markdownContainer.querySelectorAll('p[data-start], h1[data-start], h2[data-start], h3[data-start], h4[data-start], h5[data-start], h6[data-start], table[data-start], ul[data-start], ol[data-start], div[data-start], section[data-start], article[data-start]');
+  const allContentElements = markdownContainer.querySelectorAll('p[data-start], h1[data-start], h2[data-start], h3[data-start], h4[data-start], h5[data-start], h6[data-start], table[data-start], ul[data-start], ol[data-start], div[data-start], section[data-start], article[data-start], li[data-start]');
+  const allContentElementsArray = Array.from(allContentElements);
+  
+  // Filter out elements that are children of other elements that are also being processed
+  const contentElements = allContentElementsArray.filter(element => {
+    // Check if this element is contained within another element that's also in our selection
+    for (const otherElement of allContentElementsArray) {
+      if (otherElement !== element && otherElement.contains(element)) {
+        // This element is a child of another element that's being processed
+        // Skip it to avoid duplication
+        return false;
+      }
+    }
+    return true;
+  }) as Element[];
   
   if (contentElements.length === 0) {
     throw new Error('No assistant message content elements found');
@@ -2910,12 +2924,14 @@ function convertTableToMarkdown(tableElement: Element): string {
  * Enhanced version of extractFromParagraphs to handle all content types
  * Requirements: 2.6
  */
-function extractFromContentElements(elements: NodeListOf<Element>): {
+function extractFromContentElements(elements: NodeListOf<Element> | Element[]): {
   content: string;
   elementCount: number;
 } {
+  // Convert to array if NodeListOf<Element>
+  const elementsArray = Array.isArray(elements) ? elements : Array.from(elements);
   // Use array join for better memory efficiency (existing optimization)
-  const textParts: string[] = new Array(elements.length);
+  const textParts: string[] = new Array(elementsArray.length);
   let validParts = 0;
   
   // Pre-compile regex patterns for better performance (existing optimization)
@@ -2932,7 +2948,7 @@ function extractFromContentElements(elements: NodeListOf<Element>): {
     ['&#x2F;', '/']
   ]);
   
-  elements.forEach((element, index) => {
+  elementsArray.forEach((element, index) => {
     try {
       let text = '';
       
