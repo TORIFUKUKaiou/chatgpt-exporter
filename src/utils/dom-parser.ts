@@ -2648,64 +2648,23 @@ function extractAssistantMessagePrimary(element: HTMLElement): {
     throw new Error('Assistant message markdown container not found');
   }
   
-  // Find all paragraph elements with data-start attribute
-  const paragraphs = markdownContainer.querySelectorAll('p[data-start]');
+  // Find all content elements with data-start attribute (enhanced to include headings, tables, lists, semantic elements)
+  const contentElements = markdownContainer.querySelectorAll('p[data-start], h1[data-start], h2[data-start], h3[data-start], h4[data-start], h5[data-start], h6[data-start], table[data-start], ul[data-start], ol[data-start], div[data-start], section[data-start], article[data-start]');
   
-  if (paragraphs.length === 0) {
-    throw new Error('No assistant message paragraphs found');
+  if (contentElements.length === 0) {
+    throw new Error('No assistant message content elements found');
   }
   
-  // Use array join for better memory efficiency with large content (existing optimization)
-  const textParts: string[] = new Array(paragraphs.length);
-  let validParts = 0;
+  // Use the enhanced content extraction function
+  const result = extractFromContentElements(contentElements);
   
-  // Pre-compile regex patterns for better performance (existing optimization)
-  const brTagRegex = /<br\s*\/?>/gi;
-  const htmlTagRegex = /<[^>]*>/g;
-  const entityMap = new Map([
-    ['&nbsp;', ' '],
-    ['&amp;', '&'],
-    ['&lt;', '<'],
-    ['&gt;', '>'],
-    ['&quot;', '"'],
-    ['&#39;', "'"]
-  ]);
-  
-  paragraphs.forEach((paragraph, index) => {
-    try {
-      let text = paragraph.innerHTML;
-      
-      // Convert <br> tags to line breaks
-      text = text.replace(brTagRegex, '\n');
-      
-      // Remove HTML tags while preserving content
-      text = text.replace(htmlTagRegex, '');
-      
-      // Clean up whitespace and decode HTML entities efficiently
-      text = text.trim();
-      
-      // Use Map for faster entity replacement (existing optimization)
-      for (const [entity, replacement] of entityMap) {
-        text = text.replace(new RegExp(entity, 'g'), replacement);
-      }
-      
-      if (text) {
-        textParts[validParts] = text;
-        validParts++;
-      }
-    } catch (error) {
-      console.warn(`Failed to process assistant message paragraph ${index}:`, error);
-    }
-  });
-  
-  if (validParts === 0) {
+  if (!result.content || !result.content.trim()) {
     throw new Error('No valid assistant message content found');
   }
   
-  // Join only valid parts with double line breaks to preserve structure
   return {
-    content: textParts.slice(0, validParts).join('\n\n'),
-    paragraphCount: validParts
+    content: result.content,
+    paragraphCount: result.elementCount
   };
 }
 
@@ -2740,26 +2699,28 @@ function extractAssistantMessageEnhancedMarkdown(element: HTMLElement): {
       const container = element.querySelector(selector);
       if (!container) continue;
       
-      // Try multiple paragraph detection strategies
-      const paragraphStrategies = [
-        'p[data-start]',           // Primary
-        'p',                       // Fallback 1
-        'div[data-start]',         // Fallback 2
-        'div p',                   // Fallback 3
-        '[data-start]'             // Fallback 4
+      // Try multiple content detection strategies including headings, tables, and semantic elements
+      const contentStrategies = [
+        'p[data-start], h1[data-start], h2[data-start], h3[data-start], h4[data-start], h5[data-start], h6[data-start], table[data-start], ul[data-start], ol[data-start], div[data-start], section[data-start], article[data-start]',  // Primary: All elements with data-start
+        'p, h1, h2, h3, h4, h5, h6, table, ul, ol, section, article',  // Fallback 1: All content elements
+        'p[data-start]',           // Fallback 2: Original primary
+        'p',                       // Fallback 3: Original fallback 1
+        'div[data-start]',         // Fallback 4: Original fallback 2
+        'div p',                   // Fallback 5: Original fallback 3
+        '[data-start]'             // Fallback 6: Original fallback 4
       ];
       
-      for (const paragraphSelector of paragraphStrategies) {
-        const paragraphs = container.querySelectorAll(paragraphSelector);
+      for (const contentSelector of contentStrategies) {
+        const contentElements = container.querySelectorAll(contentSelector);
         
-        if (paragraphs.length > 0) {
-          const result = extractFromParagraphs(paragraphs);
+        if (contentElements.length > 0) {
+          const result = extractFromContentElements(contentElements);
           if (result.content && result.content.trim()) {
             return {
               success: true,
               content: result.content,
-              selector: `${selector} > ${paragraphSelector}`,
-              paragraphCount: result.paragraphCount
+              selector: `${selector} > ${contentSelector}`,
+              paragraphCount: result.elementCount
             };
           }
         }
@@ -2846,6 +2807,135 @@ function extractFromParagraphs(paragraphs: NodeListOf<Element>): {
   return {
     content: validParts > 0 ? textParts.slice(0, validParts).join('\n\n') : '',
     paragraphCount: validParts
+  };
+}
+
+/**
+ * Extract content from various content elements (headings, paragraphs, tables, lists) with memory-efficient processing
+ * Enhanced version of extractFromParagraphs to handle all content types
+ * Requirements: 2.6
+ */
+function extractFromContentElements(elements: NodeListOf<Element>): {
+  content: string;
+  elementCount: number;
+} {
+  // Use array join for better memory efficiency (existing optimization)
+  const textParts: string[] = new Array(elements.length);
+  let validParts = 0;
+  
+  // Pre-compile regex patterns for better performance (existing optimization)
+  const brTagRegex = /<br\s*\/?>/gi;
+  const htmlTagRegex = /<[^>]*>/g;
+  const entityMap = new Map([
+    ['&nbsp;', ' '],
+    ['&amp;', '&'],
+    ['&lt;', '<'],
+    ['&gt;', '>'],
+    ['&quot;', '"'],
+    ['&#39;', "'"],
+    ['&#x27;', "'"],
+    ['&#x2F;', '/']
+  ]);
+  
+  elements.forEach((element, index) => {
+    try {
+      let text = '';
+      
+      // Handle different element types appropriately
+      const tagName = element.tagName.toLowerCase();
+      
+      if (tagName === 'table') {
+        // For tables, extract text from all cells with proper formatting
+        const rows = element.querySelectorAll('tr');
+        const tableRows: string[] = [];
+        
+        rows.forEach(row => {
+          const cells = row.querySelectorAll('td, th');
+          const cellTexts: string[] = [];
+          
+          cells.forEach(cell => {
+            let cellText = cell.innerHTML;
+            cellText = cellText.replace(brTagRegex, '\n');
+            cellText = cellText.replace(htmlTagRegex, '');
+            cellText = cellText.trim();
+            
+            // Clean up entities
+            for (const [entity, replacement] of entityMap) {
+              cellText = cellText.replace(new RegExp(entity, 'g'), replacement);
+            }
+            
+            if (cellText) {
+              cellTexts.push(cellText);
+            }
+          });
+          
+          if (cellTexts.length > 0) {
+            tableRows.push(cellTexts.join(' | '));
+          }
+        });
+        
+        text = tableRows.join('\n');
+      } else if (['ul', 'ol'].includes(tagName)) {
+        // For lists, extract list items with proper formatting
+        const listItems = element.querySelectorAll('li');
+        const itemTexts: string[] = [];
+        
+        listItems.forEach((item, itemIndex) => {
+          let itemText = item.innerHTML;
+          itemText = itemText.replace(brTagRegex, '\n');
+          itemText = itemText.replace(htmlTagRegex, '');
+          itemText = itemText.trim();
+          
+          // Clean up entities
+          for (const [entity, replacement] of entityMap) {
+            itemText = itemText.replace(new RegExp(entity, 'g'), replacement);
+          }
+          
+          if (itemText) {
+            const prefix = tagName === 'ol' ? `${itemIndex + 1}. ` : '- ';
+            itemTexts.push(prefix + itemText);
+          }
+        });
+        
+        text = itemTexts.join('\n');
+      } else {
+        // For headings, paragraphs, sections, articles, and other elements, use innerHTML processing
+        text = element.innerHTML;
+        
+        // Convert <br> tags to line breaks
+        text = text.replace(brTagRegex, '\n');
+        
+        // Remove HTML tags while preserving content
+        text = text.replace(htmlTagRegex, '');
+        
+        // Clean up whitespace and decode HTML entities efficiently
+        text = text.trim();
+        
+        // Use Map for faster entity replacement (existing optimization)
+        for (const [entity, replacement] of entityMap) {
+          text = text.replace(new RegExp(entity, 'g'), replacement);
+        }
+        
+        // Add appropriate formatting for headings
+        if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(tagName)) {
+          const level = parseInt(tagName.charAt(1));
+          const prefix = '#'.repeat(level) + ' ';
+          text = prefix + text;
+        }
+      }
+      
+      if (text) {
+        textParts[validParts] = text;
+        validParts++;
+      }
+    } catch (error) {
+      console.warn(`Failed to process element ${index} (${element.tagName}):`, error);
+    }
+  });
+  
+  return {
+    content: validParts > 0 ? textParts.slice(0, validParts).join('\n\n') : '',
+    elementCount: validParts
   };
 }
 
