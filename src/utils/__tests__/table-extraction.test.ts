@@ -77,14 +77,12 @@ describe('Table and Heading Extraction Tests', () => {
     expect(result).toContain('📉 反応が伸びない原因：');
     
     // Should extract table headers
-    expect(result).toContain('工夫');
-    expect(result).toContain('内容');
+    expect(result).toContain('| 工夫 | 内容 |');
+    expect(result).toContain('| --- | --- |');
     
-    // Should extract table content
-    expect(result).toContain('タイトル');
-    expect(result).toContain('問いかけ形式 or 体験共有形式に寄せる');
-    expect(result).toContain('サムネ');
-    expect(result).toContain('猪木や馬場風の"熱"ビジュアルで一目惹かせる');
+    // Should extract table content in Markdown format
+    expect(result).toContain('| タイトル | 問いかけ形式 or 体験共有形式に寄せる');
+    expect(result).toContain('| サムネ | 猪木や馬場風の"熱"ビジュアルで一目惹かせる |');
   });
 
   it('should extract complex nested structures with data-start attributes', () => {

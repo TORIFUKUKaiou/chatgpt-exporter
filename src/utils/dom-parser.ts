@@ -2811,6 +2811,101 @@ function extractFromParagraphs(paragraphs: NodeListOf<Element>): {
 }
 
 /**
+ * Convert HTML table element to Markdown table format
+ * Requirements: 3.21, 3.22, 3.23, 3.24, 3.25
+ */
+function convertTableToMarkdown(tableElement: Element): string {
+  const brTagRegex = /<br\s*\/?>/gi;
+  const htmlTagRegex = /<[^>]*>/g;
+  const entityMap = new Map([
+    ['&nbsp;', ' '],
+    ['&amp;', '&'],
+    ['&lt;', '<'],
+    ['&gt;', '>'],
+    ['&quot;', '"'],
+    ['&#39;', "'"],
+    ['&#x27;', "'"],
+    ['&#x2F;', '/']
+  ]);
+  
+  const rows = tableElement.querySelectorAll('tr');
+  if (rows.length === 0) {
+    return '';
+  }
+  
+  const tableRows: string[] = [];
+  let hasHeader = false;
+  
+  rows.forEach((row, rowIndex) => {
+    const cells = row.querySelectorAll('td, th');
+    const cellTexts: string[] = [];
+    
+    // Check if this row contains header cells
+    const isHeaderRow = row.querySelector('th') !== null;
+    if (isHeaderRow && rowIndex === 0) {
+      hasHeader = true;
+    }
+    
+    cells.forEach(cell => {
+      let cellText = cell.innerHTML;
+      
+      // Convert <br> tags to spaces (Markdown tables don't support line breaks)
+      cellText = cellText.replace(brTagRegex, ' ');
+      
+      // Remove HTML tags while preserving content
+      cellText = cellText.replace(htmlTagRegex, '');
+      
+      // Clean up whitespace and decode HTML entities
+      cellText = cellText.trim();
+      
+      // Use Map for faster entity replacement
+      for (const [entity, replacement] of entityMap) {
+        cellText = cellText.replace(new RegExp(entity, 'g'), replacement);
+      }
+      
+      // Escape pipe characters for Markdown table compatibility
+      cellText = cellText.replace(/\|/g, '\\|');
+      
+      // Replace newlines with spaces (Markdown tables don't support multi-line cells)
+      cellText = cellText.replace(/\n/g, ' ');
+      
+      // Trim excessive whitespace
+      cellText = cellText.replace(/\s+/g, ' ').trim();
+      
+      cellTexts.push(cellText || ' '); // Ensure empty cells have at least a space
+    });
+    
+    if (cellTexts.length > 0) {
+      // Format as Markdown table row
+      const markdownRow = `| ${cellTexts.join(' | ')} |`;
+      tableRows.push(markdownRow);
+      
+      // Add separator row after header
+      if (isHeaderRow && rowIndex === 0) {
+        const separatorCells = cellTexts.map(() => '---');
+        const separatorRow = `| ${separatorCells.join(' | ')} |`;
+        tableRows.push(separatorRow);
+      }
+    }
+  });
+  
+  // If no header was detected but we have rows, treat first row as header
+  if (!hasHeader && tableRows.length > 0) {
+    // Insert separator after first row
+    const firstRow = tableRows[0];
+    if (firstRow) {
+      const pipeMatches = firstRow.match(/\|/g);
+      const firstRowCellCount = pipeMatches ? pipeMatches.length - 1 : 1;
+      const separatorCells = Array(firstRowCellCount).fill('---');
+      const separatorRow = `| ${separatorCells.join(' | ')} |`;
+      tableRows.splice(1, 0, separatorRow);
+    }
+  }
+  
+  return tableRows.join('\n');
+}
+
+/**
  * Extract content from various content elements (headings, paragraphs, tables, lists) with memory-efficient processing
  * Enhanced version of extractFromParagraphs to handle all content types
  * Requirements: 2.6
@@ -2845,36 +2940,8 @@ function extractFromContentElements(elements: NodeListOf<Element>): {
       const tagName = element.tagName.toLowerCase();
       
       if (tagName === 'table') {
-        // For tables, extract text from all cells with proper formatting
-        const rows = element.querySelectorAll('tr');
-        const tableRows: string[] = [];
-        
-        rows.forEach(row => {
-          const cells = row.querySelectorAll('td, th');
-          const cellTexts: string[] = [];
-          
-          cells.forEach(cell => {
-            let cellText = cell.innerHTML;
-            cellText = cellText.replace(brTagRegex, '\n');
-            cellText = cellText.replace(htmlTagRegex, '');
-            cellText = cellText.trim();
-            
-            // Clean up entities
-            for (const [entity, replacement] of entityMap) {
-              cellText = cellText.replace(new RegExp(entity, 'g'), replacement);
-            }
-            
-            if (cellText) {
-              cellTexts.push(cellText);
-            }
-          });
-          
-          if (cellTexts.length > 0) {
-            tableRows.push(cellTexts.join(' | '));
-          }
-        });
-        
-        text = tableRows.join('\n');
+        // Convert table to Markdown table format
+        text = convertTableToMarkdown(element);
       } else if (['ul', 'ol'].includes(tagName)) {
         // For lists, extract list items with proper formatting
         const listItems = element.querySelectorAll('li');
