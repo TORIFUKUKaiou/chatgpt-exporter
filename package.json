@@ -23,7 +23,19 @@
     "typescript": "^5.0.0",
     "vitest": "^1.0.0"
   },
-  "keywords": ["chrome-extension", "chatgpt", "export", "typescript"],
-  "author": "",
-  "license": "MIT"
+  "keywords": ["chrome-extension", "chatgpt", "export", "typescript", "toukon", "markdown", "json"],
+  "author": "Awesome YAMAUCHI",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TORIFUKUKaiou/chatgpt-export-extension.git"
+  },
+  "bugs": {
+    "url": "https://github.com/TORIFUKUKaiou/chatgpt-export-extension/issues"
+  },
+  "homepage": "https://github.com/TORIFUKUKaiou/chatgpt-export-extension",
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  }
 }
