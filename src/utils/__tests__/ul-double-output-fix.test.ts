@@ -11,10 +11,10 @@ describe('UL Double Output Fix', () => {
     global.HTMLElement = dom.window.HTMLElement;
     global.NodeList = dom.window.NodeList;
     global.CSS = {
-      supports: () => true
+      supports: () => true,
     } as any;
     global.performance = {
-      now: () => Date.now()
+      now: () => Date.now(),
     } as any;
   });
 
@@ -39,37 +39,41 @@ describe('UL Double Output Fix', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     console.log('=== FIXED OUTPUT ===');
     console.log(JSON.stringify(result, null, 2));
     console.log('=== FIXED LINES ===');
     result.split('\n').forEach((line, index) => {
       console.log(`${index}: "${line}"`);
     });
-    
+
     // Should contain formatted list items only once (with markdown formatting)
     expect(result).toContain('- **タイトルが明快・印象的**');
     expect(result).toContain('- **テーマが"トレンド"や"技術者の共感"に直結**');
     expect(result).toContain('- **内容の導入がキャッチー**');
     expect(result).toContain('- **Qiitaらしい「実装＋感情」のバランスがある**');
-    
+
     // Should NOT contain duplicate raw content
     const lines = result.split('\n').filter(line => line.trim());
     const titleOccurrences = lines.filter(line => line.includes('タイトルが明快・印象的')).length;
-    const themeOccurrences = lines.filter(line => line.includes('テーマが"トレンド"や"技術者の共感"に直結')).length;
+    const themeOccurrences = lines.filter(line =>
+      line.includes('テーマが"トレンド"や"技術者の共感"に直結')
+    ).length;
     const introOccurrences = lines.filter(line => line.includes('内容の導入がキャッチー')).length;
-    const balanceOccurrences = lines.filter(line => line.includes('Qiitaらしい「実装＋感情」のバランスがある')).length;
-    
+    const balanceOccurrences = lines.filter(line =>
+      line.includes('Qiitaらしい「実装＋感情」のバランスがある')
+    ).length;
+
     expect(titleOccurrences).toBe(1);
     expect(themeOccurrences).toBe(1);
     expect(introOccurrences).toBe(1);
     expect(balanceOccurrences).toBe(1);
-    
+
     // Total lines should be 4 (one for each list item)
     expect(lines.length).toBe(4);
   });
@@ -86,27 +90,27 @@ describe('UL Double Output Fix', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     console.log('=== STANDALONE LI OUTPUT ===');
     console.log(JSON.stringify(result, null, 2));
-    
+
     // Should contain formatted UL items
     expect(result).toContain('- List item in UL');
     expect(result).toContain('- Another list item');
-    
+
     // Should also contain standalone li element (processed as regular element)
     expect(result).toContain('Standalone li element');
-    
+
     // Should not have duplicates for UL items
     const lines = result.split('\n').filter(line => line.trim());
     const listItemOccurrences = lines.filter(line => line.includes('List item in UL')).length;
     const anotherItemOccurrences = lines.filter(line => line.includes('Another list item')).length;
-    
+
     expect(listItemOccurrences).toBe(1);
     expect(anotherItemOccurrences).toBe(1);
   });

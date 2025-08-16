@@ -16,7 +16,7 @@ if (!fs.existsSync('dist')) {
 const copyFiles = [
   { from: 'manifest.json', to: 'dist/manifest.json' },
   { from: 'src/popup/popup.html', to: 'dist/popup/popup.html' },
-  { from: 'src/popup/popup.css', to: 'dist/popup/popup.css' }
+  { from: 'src/popup/popup.css', to: 'dist/popup/popup.css' },
 ];
 
 copyFiles.forEach(({ from, to }) => {
@@ -24,7 +24,7 @@ copyFiles.forEach(({ from, to }) => {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
-  
+
   // Copy file with potential optimization
   if (from.endsWith('.css') && isProduction) {
     // Minify CSS in production
@@ -42,11 +42,7 @@ copyFiles.forEach(({ from, to }) => {
 
 // Advanced build options for production optimization
 const buildOptions = {
-  entryPoints: [
-    'src/popup/popup.ts',
-    'src/content/content.ts',
-    'src/background/background.ts'
-  ],
+  entryPoints: ['src/popup/popup.ts', 'src/content/content.ts', 'src/background/background.ts'],
   bundle: true,
   outdir: 'dist',
   format: 'iife',
@@ -54,7 +50,7 @@ const buildOptions = {
   minify: isProduction,
   sourcemap: !isProduction,
   treeShaking: true,
-  
+
   // Production optimizations
   ...(isProduction && {
     minifyWhitespace: true,
@@ -63,25 +59,25 @@ const buildOptions = {
     keepNames: false,
     drop: ['console', 'debugger'],
     legalComments: 'none',
-    
+
     // Advanced optimizations
     define: {
-      'process.env.NODE_ENV': '"production"'
-    }
+      'process.env.NODE_ENV': '"production"',
+    },
   }),
-  
+
   // Development optimizations
   ...(!isProduction && {
     define: {
-      'process.env.NODE_ENV': '"development"'
-    }
+      'process.env.NODE_ENV': '"development"',
+    },
   }),
-  
+
   // Shared optimizations
   splitting: false, // Chrome extensions don't support ES modules yet
   chunkNames: '[name]-[hash]',
   assetNames: '[name]-[hash]',
-  
+
   // Plugin for additional optimizations
   plugins: [
     {
@@ -91,12 +87,12 @@ const buildOptions = {
         build.onStart(() => {
           console.log(`Starting ${isProduction ? 'production' : 'development'} build...`);
         });
-        
+
         // Log build end with file sizes
-        build.onEnd((result) => {
+        build.onEnd(result => {
           if (result.errors.length === 0) {
             console.log('Build completed successfully!');
-            
+
             // Log file sizes in production
             if (isProduction) {
               const distFiles = fs.readdirSync('dist', { recursive: true });
@@ -112,28 +108,34 @@ const buildOptions = {
             }
           }
         });
-      }
-    }
-  ]
+      },
+    },
+  ],
 };
 
 // Build or watch
 if (isWatch) {
-  esbuild.context(buildOptions).then(ctx => {
-    ctx.watch();
-    console.log('Watching for changes...');
-  }).catch((error) => {
-    console.error('Watch setup failed:', error);
-    process.exit(1);
-  });
+  esbuild
+    .context(buildOptions)
+    .then(ctx => {
+      ctx.watch();
+      console.log('Watching for changes...');
+    })
+    .catch(error => {
+      console.error('Watch setup failed:', error);
+      process.exit(1);
+    });
 } else {
-  esbuild.build(buildOptions).then(() => {
-    if (isProduction) {
-      console.log('\n✅ Production build optimized and ready for distribution!');
-      console.log('📦 Extension package is in the dist/ directory');
-    }
-  }).catch((error) => {
-    console.error('Build failed:', error);
-    process.exit(1);
-  });
+  esbuild
+    .build(buildOptions)
+    .then(() => {
+      if (isProduction) {
+        console.log('\n✅ Production build optimized and ready for distribution!');
+        console.log('📦 Extension package is in the dist/ directory');
+      }
+    })
+    .catch(error => {
+      console.error('Build failed:', error);
+      process.exit(1);
+    });
 }

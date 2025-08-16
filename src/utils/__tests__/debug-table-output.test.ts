@@ -11,10 +11,10 @@ describe('Debug Table Output', () => {
     global.HTMLElement = dom.window.HTMLElement;
     global.NodeList = dom.window.NodeList;
     global.CSS = {
-      supports: () => true
+      supports: () => true,
     } as any;
     global.performance = {
-      now: () => Date.now()
+      now: () => Date.now(),
     } as any;
   });
 
@@ -39,17 +39,17 @@ describe('Debug Table Output', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     console.log('Actual table output:');
     console.log(JSON.stringify(result, null, 2));
     console.log('Raw output:');
     console.log(result);
-    
+
     // Just check that it contains table structure
     expect(result).toContain('|');
     expect(result).toContain('---');

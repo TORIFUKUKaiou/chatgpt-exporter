@@ -7,6 +7,7 @@ Transform `src/utils/dom/index.ts` into 5 separate files through simple copy-pas
 ## 📋 Task Validation Criteria
 
 Each task is complete only when ALL pass:
+
 - ✅ `npm run type-check` (TypeScript compilation)
 - ✅ `npm run test` (All tests pass)
 - ✅ `npm run build` (Production build succeeds)
@@ -14,9 +15,11 @@ Each task is complete only when ALL pass:
 ## 🚀 Phase 1: Simple File Splitting Tasks
 
 ### Task 1.1: Setup and Import Path Migration
+
 **Objective**: Create directory structure and migrate import paths first
 
 **Steps**:
+
 - [x] Create backup: `cp src/utils/dom-parser.ts src/utils/dom-parser.ts.backup`
 - [x] Create directory: `mkdir -p src/utils/dom`
 - [x] Copy original to new location: `cp src/utils/dom-parser.ts src/utils/dom/index.ts`
@@ -28,11 +31,13 @@ Each task is complete only when ALL pass:
 - [x] Check file sizes: `wc -l src/utils/dom-parser.ts src/utils/dom/index.ts`
 
 **Files to Update**:
+
 - [x] `src/utils/export.ts`
 - [x] All test files in `src/utils/__tests__/`
 - [x] Any other files found by grep
 
 **Validation**:
+
 - [x] ✅ `npm run type-check`
 - [x] ✅ `npm run test`
 - [x] ✅ `npm run build`
@@ -46,15 +51,18 @@ Each task is complete only when ALL pass:
 ---
 
 ### Task 1.2: Create types.ts
+
 **Objective**: Extract all type definitions to separate file
 
 **Content to Extract**:
+
 - All `interface` declarations
-- All `type` declarations  
+- All `type` declarations
 - All `const` declarations for constants
 - All `enum` declarations
 
 **Steps**:
+
 - [x] Create `src/utils/dom/types.ts`
 - [x] Copy all type definitions from `index.ts`
 - [x] Add necessary imports to `types.ts`
@@ -63,10 +71,12 @@ Each task is complete only when ALL pass:
 - [x] Run validation commands
 
 **Files Modified**:
+
 - [x] `src/utils/dom/types.ts` (new)
 - [x] `src/utils/dom/index.ts` (remove types, add imports)
 
 **Validation**:
+
 - [x] ✅ `npm run type-check`
 - [x] ✅ `npm run test`
 - [x] ✅ `npm run build`
@@ -76,9 +86,11 @@ Each task is complete only when ALL pass:
 ---
 
 ### Task 1.3: Create selectors.ts ✅ COMPLETED
+
 **Objective**: Extract selector strategies and related functions
 
 **Content to Extract**:
+
 - `SELECTOR_STRATEGIES` constant
 - `SELECTORS` constant
 - `trySelectors` function
@@ -88,6 +100,7 @@ Each task is complete only when ALL pass:
 - All selector-related helper functions
 
 **Steps**:
+
 - [x] Create `src/utils/dom/selectors.ts`
 - [x] Copy selector-related code from `index.ts`
 - [x] Add necessary imports to `selectors.ts`
@@ -96,16 +109,19 @@ Each task is complete only when ALL pass:
 - [x] Run validation commands
 
 **Additional Work Completed**:
+
 - [x] Created `src/utils/dom/monitoring.ts` to resolve circular dependencies
 - [x] Moved `ConversationPerformanceMonitor` and `DOMParsingLogger` classes to monitoring.ts
 - [x] Updated imports and re-exports in index.ts
 
 **Files Modified**:
+
 - [x] `src/utils/dom/selectors.ts` (new)
 - [x] `src/utils/dom/monitoring.ts` (new - for circular dependency resolution)
 - [x] `src/utils/dom/index.ts` (remove selectors, add imports, re-export monitoring classes)
 
 **Validation**:
+
 - [x] ✅ `npm run type-check`
 - [x] ✅ `npm run test` (300 tests passed)
 - [x] ✅ `npm run build`
@@ -115,9 +131,11 @@ Each task is complete only when ALL pass:
 ---
 
 ### Task 1.4: Create extraction.ts
+
 **Objective**: Extract message extraction functions
 
 **Content to Extract**:
+
 - `extractUserMessage` function
 - `extractAssistantMessage` function
 - `extractUserMessageWithFallback` function
@@ -125,6 +143,7 @@ Each task is complete only when ALL pass:
 - All related helper functions for message extraction
 
 **Steps**:
+
 - [x] Create `src/utils/dom/extraction.ts`
 - [x] Copy message extraction functions from `index.ts`
 - [x] Add necessary imports to `extraction.ts`
@@ -133,10 +152,12 @@ Each task is complete only when ALL pass:
 - [x] Run validation commands
 
 **Files Modified**:
+
 - [x] `src/utils/dom/extraction.ts` (new)
 - [x] `src/utils/dom/index.ts` (remove extraction, add imports)
 
 **Validation**:
+
 - [x] ✅ `npm run type-check`
 - [x] ✅ `npm run test`
 - [x] ✅ `npm run build`
@@ -146,9 +167,11 @@ Each task is complete only when ALL pass:
 ---
 
 ### Task 1.5: Create conversation.ts
+
 **Objective**: Extract conversation processing functions
 
 **Content to Extract**:
+
 - ~~`parseConversation` function~~ ※ これは、extraction.ts に移動している
 - `getConversationStats` function
 - `validateChatGPTPage` function
@@ -156,6 +179,7 @@ Each task is complete only when ALL pass:
 - All conversation-level processing functions
 
 **Steps**:
+
 - [x] Create `src/utils/dom/conversation.ts`
 - [x] Copy conversation functions from `index.ts`
 - [x] Add necessary imports to `conversation.ts`
@@ -164,10 +188,12 @@ Each task is complete only when ALL pass:
 - [x] Run validation commands
 
 **Files Modified**:
+
 - [x] `src/utils/dom/conversation.ts` (new)
 - [x] `src/utils/dom/index.ts` (remove conversation, add imports)
 
 **Validation**:
+
 - [x] ✅ `npm run type-check`
 - [x] ✅ `npm run test`
 - [x] ✅ `npm run build`
@@ -177,15 +203,18 @@ Each task is complete only when ALL pass:
 ---
 
 ### Task 1.6: Create utils.ts ⏸️ PENDING
+
 **Status**: **PENDING** - Requires proper design before implementation
 
-**Rationale**: 
+**Rationale**:
+
 - `src/utils/dom/extraction.ts` is currently 4,578 lines (155KB)
 - Simple method movement without proper design would not solve the fundamental issue
 - Need comprehensive architectural design for effective code organization
 - Current structure is functional and stable
 
 **Content to Extract** (when design is ready):
+
 - `htmlToMarkdown` function
 - `processWhitespaceAndLineBreaks` function
 - `decodeHtmlEntities` function
@@ -193,6 +222,7 @@ Each task is complete only when ALL pass:
 - All other utility and helper functions
 
 **Prerequisites for Implementation**:
+
 - [ ] Comprehensive design document for extraction.ts refactoring
 - [ ] Clear functional boundaries and responsibilities definition
 - [ ] Strategy for handling the 4,578-line extraction.ts file
@@ -203,18 +233,22 @@ Each task is complete only when ALL pass:
 ---
 
 ### Task 1.7: Finalize index.ts ✅ COMPLETED
+
 **Status**: **COMPLETED** - All necessary work finished
 
 **Completed Work**:
+
 - [x] ✅ All code properly organized into appropriate files
 - [x] ✅ Re-export statements implemented for all public functions
 - [x] ✅ Clean import/export structure established
 - [x] ✅ Public API maintained through `./dom` imports
 
 **Files Modified**:
+
 - [x] `src/utils/dom/index.ts` (final cleanup and re-exports completed)
 
 **Validation**:
+
 - [x] ✅ `npm run type-check`
 - [x] ✅ `npm run test` (300/300 tests passing)
 - [x] ✅ `npm run build`
@@ -225,15 +259,18 @@ Each task is complete only when ALL pass:
 ---
 
 ### Task 1.8: Final Cleanup ✅ COMPLETED
+
 **Status**: **COMPLETED** - All cleanup work finished
 
 **Completed Work**:
+
 - [x] ✅ All code successfully moved to appropriate files
 - [x] ✅ All tests pass with new modular structure
 - [x] ✅ Original files removed: `src/utils/dom-parser.ts` and `src/utils/dom-parser.ts.backup`
 - [x] ✅ Final validation completed successfully
 
 **Validation**:
+
 - [x] ✅ `npm run type-check`
 - [x] ✅ `npm run test` (300/300 tests passing)
 - [x] ✅ `npm run build`
@@ -258,6 +295,7 @@ src/utils/dom/
 ```
 
 **Status Summary**:
+
 - ✅ **Completed**: Tasks 1.1-1.5, 1.7-1.8
 - ⏸️ **Pending**: Task 1.6 (requires architectural design)
 - ⚠️ **Issue**: `extraction.ts` is 4,578 lines and needs proper design for further splitting
@@ -265,6 +303,7 @@ src/utils/dom/
 ## 🎯 Phase 1 Results
 
 ### ✅ Successfully Achieved:
+
 - Modular file structure with clear separation of concerns
 - All tests passing (300/300)
 - Clean public API through re-exports
@@ -272,11 +311,13 @@ src/utils/dom/
 - Proper TypeScript compilation and build process
 
 ### ⚠️ Remaining Challenge:
+
 - `extraction.ts` remains very large (4,578 lines)
 - Requires comprehensive architectural design for effective splitting
 - Current structure is functional but not optimal for maintainability
 
 ### 🔄 Next Steps (Future Phase):
+
 - Design comprehensive architecture for `extraction.ts` refactoring
 - Define clear functional boundaries and responsibilities
 - Implement proper separation based on design principles
@@ -285,12 +326,14 @@ src/utils/dom/
 ## 🚫 Constraints
 
 ### Absolutely No Changes To:
+
 - Function logic or behavior
 - Function signatures (parameters, return types)
 - Test expectations
 - Public API surface
 
 ### Allowed Changes Only:
+
 - File organization
 - Import statements
 - Export statements
@@ -299,18 +342,21 @@ src/utils/dom/
 ## ✅ Success Criteria - Phase 1 Status
 
 ### File Organization Success:
+
 - [x] ✅ **ACHIEVED**: 6 files created with logical separation (types, selectors, extraction, conversation, monitoring, memory)
 - [x] ✅ **ACHIEVED**: Each file has clear, single responsibility (except extraction.ts)
 - [x] ✅ **ACHIEVED**: Original functionality completely preserved
 - [ ] ⏸️ **PENDING**: extraction.ts optimization (requires design phase)
 
 ### Functional Success:
+
 - [x] ✅ **ACHIEVED**: `npm run type-check` passes
 - [x] ✅ **ACHIEVED**: `npm run test` passes (300/300 tests)
 - [x] ✅ **ACHIEVED**: `npm run build` passes
 - [x] ✅ **ACHIEVED**: No runtime errors
 
 ### API Compatibility Success:
+
 - [x] ✅ **ACHIEVED**: All existing imports continue to work
 - [x] ✅ **ACHIEVED**: All public functions available from `./dom`
 - [x] ✅ **ACHIEVED**: No breaking changes to any consumer code
@@ -327,18 +373,21 @@ src/utils/dom/
 ## 📝 Implementation Notes
 
 ### Copy-Paste Guidelines:
+
 1. Copy entire functions including all comments
 2. Copy any helper functions used only by that function
 3. Copy any constants used only by that function
 4. Do NOT modify function logic
 
 ### Import Management:
+
 1. Import only what is actually used in each file
 2. Use relative imports for local modules
 3. Maintain existing external imports
 4. Avoid circular dependencies
 
 ### Validation After Each Task:
+
 ```bash
 npm run type-check && npm run test && npm run build
 ```

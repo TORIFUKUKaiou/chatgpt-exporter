@@ -49,29 +49,35 @@ ChatGPT Export ExtensionのMarkdown出力において、ユーザーコンテン
 ## Implementation Notes
 
 ### Key Functions to Implement
+
 ```typescript
 // Utility function for backtick detection
-function findMaxConsecutiveBackticks(content: string): number
+function findMaxConsecutiveBackticks(content: string): number;
 
 // Dynamic count determination
-function determineBacktickCount(content: string): number
+function determineBacktickCount(content: string): number;
 
 // Updated main export function
-export function exportToMarkdown(messages: ConversationMessage[]): string
+export function exportToMarkdown(messages: ConversationMessage[]): string;
 ```
 
 ### Expected Output Format
+
 ```markdown
 ## conversations
 
 ### user
-````
-User message content with any # headers or ```code``` safely escaped
-````
+```
+
+User message content with any # headers or `code` safely escaped
+
+```
 
 ### assistant
-````
+```
+
 Assistant response content safely escaped
+
 ````
 ```
 
@@ -93,3 +99,4 @@ Assistant response content safely escaped
 *Simplified: 2025-08-13T11:06:28.288Z*
 *Total Tasks: 5 (reduced from 10)*
 *Estimated Complexity: Low-Medium*
+````

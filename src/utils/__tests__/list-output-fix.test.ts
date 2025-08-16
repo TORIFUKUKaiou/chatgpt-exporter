@@ -11,10 +11,10 @@ describe('List Output Fix Tests', () => {
     global.HTMLElement = dom.window.HTMLElement;
     global.NodeList = dom.window.NodeList;
     global.CSS = {
-      supports: () => true
+      supports: () => true,
     } as any;
     global.performance = {
-      now: () => Date.now()
+      now: () => Date.now(),
     } as any;
   });
 
@@ -30,23 +30,23 @@ describe('List Output Fix Tests', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should contain formatted list items
     expect(result).toContain('- First item');
     expect(result).toContain('- Second item');
     expect(result).toContain('- Third item');
-    
+
     // Should NOT contain duplicate raw content
     const lines = result.split('\n').filter(line => line.trim());
     const firstItemOccurrences = lines.filter(line => line.includes('First item')).length;
     const secondItemOccurrences = lines.filter(line => line.includes('Second item')).length;
     const thirdItemOccurrences = lines.filter(line => line.includes('Third item')).length;
-    
+
     expect(firstItemOccurrences).toBe(1);
     expect(secondItemOccurrences).toBe(1);
     expect(thirdItemOccurrences).toBe(1);
@@ -64,23 +64,23 @@ describe('List Output Fix Tests', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should contain formatted list items
     expect(result).toContain('1. First step');
     expect(result).toContain('2. Second step');
     expect(result).toContain('3. Third step');
-    
+
     // Should NOT contain duplicate raw content
     const lines = result.split('\n').filter(line => line.trim());
     const firstStepOccurrences = lines.filter(line => line.includes('First step')).length;
     const secondStepOccurrences = lines.filter(line => line.includes('Second step')).length;
     const thirdStepOccurrences = lines.filter(line => line.includes('Third step')).length;
-    
+
     expect(firstStepOccurrences).toBe(1);
     expect(secondStepOccurrences).toBe(1);
     expect(thirdStepOccurrences).toBe(1);
@@ -99,23 +99,23 @@ describe('List Output Fix Tests', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should contain all content properly formatted
     expect(result).toContain('### List Example');
     expect(result).toContain('- Item A');
     expect(result).toContain('- Item B');
     expect(result).toContain('After list paragraph');
-    
+
     // Should not have duplicates
     const lines = result.split('\n').filter(line => line.trim());
     const itemAOccurrences = lines.filter(line => line.includes('Item A')).length;
     const itemBOccurrences = lines.filter(line => line.includes('Item B')).length;
-    
+
     expect(itemAOccurrences).toBe(1);
     expect(itemBOccurrences).toBe(1);
   });

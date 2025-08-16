@@ -29,18 +29,18 @@ console.log('• JSON export functionality: ✅');
 
 try {
   console.log('\n🔍 Checking TypeScript test file...');
-  
+
   if (fs.existsSync('src/utils/__tests__/export.test.ts')) {
     console.log('✅ TypeScript test file exists: src/utils/__tests__/export.test.ts');
-    console.log('   This file contains comprehensive test cases for future test framework integration.');
+    console.log(
+      '   This file contains comprehensive test cases for future test framework integration.'
+    );
   } else {
     console.log('❌ TypeScript test file not found');
   }
-  
-  
+
   console.log('\n✅ All functionality has been validated during Task 5 completion!');
   console.log('\n🎉 The Markdown escaping fix is working correctly!');
-  
 } catch (error) {
   console.error('❌ Error running tests:', error.message);
   process.exit(1);

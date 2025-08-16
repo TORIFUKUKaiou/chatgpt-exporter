@@ -20,102 +20,70 @@ export const SELECTOR_STRATEGIES: SelectorStrategy[] = [
       userMessages: ['[data-message-author-role="user"]'],
       assistantMessages: ['[data-message-author-role="assistant"]'],
       userContent: ['.whitespace-pre-wrap'],
-      assistantContent: ['.markdown.prose p[data-start]']
-    }
+      assistantContent: ['.markdown.prose p[data-start]'],
+    },
   },
   {
     name: 'fallback_v1_group_based',
     priority: 2,
     selectors: {
-      messageElements: [
-        '[data-message-id]',
-        '.group.w-full',
-        '.flex.flex-col.items-start'
-      ],
+      messageElements: ['[data-message-id]', '.group.w-full', '.flex.flex-col.items-start'],
       userMessages: [
         '[data-message-author-role="user"]',
         '.group:has([data-testid="user-message"])',
-        '.flex.flex-col.items-end'
+        '.flex.flex-col.items-end',
       ],
       assistantMessages: [
         '[data-message-author-role="assistant"]',
         '.group:has([data-testid="bot-message"])',
-        '.flex.flex-col.items-start'
+        '.flex.flex-col.items-start',
       ],
       userContent: [
         '.whitespace-pre-wrap',
         '[data-testid="user-message"] .text-base',
-        '.prose .whitespace-pre-wrap'
+        '.prose .whitespace-pre-wrap',
       ],
       assistantContent: [
         '.markdown.prose p[data-start]',
         '[data-testid="bot-message"] .markdown',
-        '.prose .markdown p'
-      ]
-    }
+        '.prose .markdown p',
+      ],
+    },
   },
   {
     name: 'fallback_v2_testid_based',
     priority: 3,
     selectors: {
-      messageElements: [
-        '[data-testid*="message"]',
-        '.conversation-turn',
-        '.message-container'
-      ],
-      userMessages: [
-        '[data-testid="user-message"]',
-        '[data-testid*="user"]',
-        '.user-message'
-      ],
+      messageElements: ['[data-testid*="message"]', '.conversation-turn', '.message-container'],
+      userMessages: ['[data-testid="user-message"]', '[data-testid*="user"]', '.user-message'],
       assistantMessages: [
         '[data-testid="bot-message"]',
         '[data-testid*="assistant"]',
-        '.assistant-message'
+        '.assistant-message',
       ],
       userContent: [
         '[data-testid="user-message"] .text-base',
         '.user-content',
-        '.message-content .whitespace-pre-wrap'
+        '.message-content .whitespace-pre-wrap',
       ],
       assistantContent: [
         '[data-testid="bot-message"] .markdown',
         '.assistant-content .markdown',
-        '.message-content .prose'
-      ]
-    }
+        '.message-content .prose',
+      ],
+    },
   },
   {
     name: 'fallback_v3_heuristic',
     priority: 4,
     selectors: {
-      messageElements: [
-        '.group',
-        '.flex.flex-col',
-        'div[class*="message"]'
-      ],
-      userMessages: [
-        '.flex.flex-col.items-end',
-        '.text-right',
-        'div:has(.whitespace-pre-wrap)'
-      ],
-      assistantMessages: [
-        '.flex.flex-col.items-start',
-        '.text-left',
-        'div:has(.markdown.prose)'
-      ],
-      userContent: [
-        '.whitespace-pre-wrap',
-        '.text-base',
-        'pre'
-      ],
-      assistantContent: [
-        '.markdown.prose',
-        '.prose',
-        '.markdown'
-      ]
-    }
-  }
+      messageElements: ['.group', '.flex.flex-col', 'div[class*="message"]'],
+      userMessages: ['.flex.flex-col.items-end', '.text-right', 'div:has(.whitespace-pre-wrap)'],
+      assistantMessages: ['.flex.flex-col.items-start', '.text-left', 'div:has(.markdown.prose)'],
+      userContent: ['.whitespace-pre-wrap', '.text-base', 'pre'],
+      assistantContent: ['.markdown.prose', '.prose', '.markdown'],
+    },
+  },
 ];
 
 /**
@@ -132,14 +100,17 @@ export const SELECTORS = {
   // Content extraction selectors
   userContent: '.whitespace-pre-wrap',
   assistantContent: '.markdown.prose p[data-start]',
-  markdownContainer: '.markdown.prose'
+  markdownContainer: '.markdown.prose',
 } as const;
 
 /**
  * Try multiple selectors in sequence until one succeeds
  * Requirements: 1.1, 1.2, 1.3
  */
-export function trySelectors(selectors: string[], context: Document | Element = document): Element | null {
+export function trySelectors(
+  selectors: string[],
+  context: Document | Element = document
+): Element | null {
   for (const selector of selectors) {
     try {
       // Handle :has() selector compatibility for older browsers
@@ -164,7 +135,10 @@ export function trySelectors(selectors: string[], context: Document | Element = 
  * Try multiple selectors for NodeList collection
  * Requirements: 1.1, 1.2, 1.3
  */
-export function trySelectorsAll(selectors: string[], context: Document | Element = document): NodeListOf<Element> | null {
+export function trySelectorsAll(
+  selectors: string[],
+  context: Document | Element = document
+): NodeListOf<Element> | null {
   for (const selector of selectors) {
     try {
       // Handle :has() selector compatibility for older browsers
@@ -190,7 +164,10 @@ export function trySelectorsAll(selectors: string[], context: Document | Element
  * Integrates with ConversationPerformanceMonitor for performance tracking
  * Requirements: 1.1, 1.2, 1.3, 1.6
  */
-export function trySelector(strategy: SelectorStrategy, context: Document | Element = document): SelectorResult {
+export function trySelector(
+  strategy: SelectorStrategy,
+  context: Document | Element = document
+): SelectorResult {
   const startTime = performance.now();
   ConversationPerformanceMonitor.start(`selector_strategy_${strategy.name}`);
 
@@ -206,8 +183,8 @@ export function trySelector(strategy: SelectorStrategy, context: Document | Elem
       success: elements !== null && elements.length > 0,
       performanceMetrics: {
         attemptTime: duration,
-        elementCount: elements ? elements.length : 0
-      }
+        elementCount: elements ? elements.length : 0,
+      },
     };
 
     ConversationPerformanceMonitor.end(`selector_strategy_${strategy.name}`);
@@ -223,9 +200,13 @@ export function trySelector(strategy: SelectorStrategy, context: Document | Elem
     );
 
     if (result.success) {
-      console.log(`Selector strategy '${strategy.name}' succeeded: found ${result.performanceMetrics.elementCount} elements in ${duration.toFixed(2)}ms`);
+      console.log(
+        `Selector strategy '${strategy.name}' succeeded: found ${result.performanceMetrics.elementCount} elements in ${duration.toFixed(2)}ms`
+      );
     } else {
-      console.warn(`Selector strategy '${strategy.name}' failed: no elements found in ${duration.toFixed(2)}ms`);
+      console.warn(
+        `Selector strategy '${strategy.name}' failed: no elements found in ${duration.toFixed(2)}ms`
+      );
     }
 
     return result;
@@ -238,13 +219,7 @@ export function trySelector(strategy: SelectorStrategy, context: Document | Elem
     // Log selector strategy error with DOMParsingLogger
     // Requirements: 1.5, 1.6
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    DOMParsingLogger.logSelectorStrategy(
-      strategy.name,
-      false,
-      0,
-      duration,
-      [errorMessage]
-    );
+    DOMParsingLogger.logSelectorStrategy(strategy.name, false, 0, duration, [errorMessage]);
 
     console.error(`Selector strategy '${strategy.name}' error:`, error);
 
@@ -254,8 +229,8 @@ export function trySelector(strategy: SelectorStrategy, context: Document | Elem
       success: false,
       performanceMetrics: {
         attemptTime: duration,
-        elementCount: 0
-      }
+        elementCount: 0,
+      },
     };
   }
 }
@@ -290,13 +265,13 @@ export function tryAllSelectorStrategies(context: Document | Element = document)
     success: false,
     performanceMetrics: {
       attemptTime: 0,
-      elementCount: 0
-    }
+      elementCount: 0,
+    },
   };
 
   console.error('All selector strategies failed', {
     attemptedStrategies: sortedStrategies.map(s => s.name),
-    performanceMetrics: ConversationPerformanceMonitor.getMetrics()
+    performanceMetrics: ConversationPerformanceMonitor.getMetrics(),
   });
 
   return failedResult;

@@ -79,7 +79,9 @@ describe('htmlToMarkdown', () => {
     });
 
     test('should handle nested emphasis', () => {
-      expect(htmlToMarkdown('<strong><em>Bold and italic</em></strong>')).toBe('***Bold and italic***');
+      expect(htmlToMarkdown('<strong><em>Bold and italic</em></strong>')).toBe(
+        '***Bold and italic***'
+      );
     });
 
     test('should handle emphasis with attributes', () => {
@@ -120,8 +122,9 @@ describe('htmlToMarkdown', () => {
 
   describe('Links, quotes, and line breaks (Requirements: 3.16-3.18)', () => {
     test('should convert <a> tags to [text](url)', () => {
-      expect(htmlToMarkdown('<a href="https://example.com">Link text</a>'))
-        .toBe('[Link text](https://example.com)');
+      expect(htmlToMarkdown('<a href="https://example.com">Link text</a>')).toBe(
+        '[Link text](https://example.com)'
+      );
     });
 
     test('should handle links with complex attributes', () => {
@@ -130,8 +133,7 @@ describe('htmlToMarkdown', () => {
     });
 
     test('should convert <blockquote> to > quote', () => {
-      expect(htmlToMarkdown('<blockquote>This is a quote</blockquote>'))
-        .toBe('> This is a quote');
+      expect(htmlToMarkdown('<blockquote>This is a quote</blockquote>')).toBe('> This is a quote');
     });
 
     test('should convert <br> tags to line breaks', () => {
@@ -171,9 +173,10 @@ describe('htmlToMarkdown', () => {
     });
 
     test('should handle nested unordered lists', () => {
-      const html = '<ul><li>Parent item 1</li><li>Parent item 2<ul><li>Child item 1</li><li>Child item 2</li></ul></li><li>Parent item 3</li></ul>';
+      const html =
+        '<ul><li>Parent item 1</li><li>Parent item 2<ul><li>Child item 1</li><li>Child item 2</li></ul></li><li>Parent item 3</li></ul>';
       const result = htmlToMarkdown(html);
-      
+
       expect(result).toContain('- Parent item 1');
       expect(result).toContain('- Parent item 2');
       expect(result).toContain('  - Child item 1');
@@ -315,7 +318,7 @@ describe('htmlToMarkdown', () => {
     test('should handle mixed HTML elements', () => {
       const html = `<h1>Title</h1><p>This is a paragraph with <strong>bold</strong> and <em>italic</em> text.</p><blockquote>This is a quote with a <a href="https://example.com">link</a></blockquote>`;
       const result = htmlToMarkdown(html);
-      
+
       expect(result).toContain('# Title');
       expect(result).toContain('**bold**');
       expect(result).toContain('*italic*');
@@ -355,7 +358,7 @@ describe('htmlToMarkdown', () => {
     test('should use appropriate backtick count for code blocks', () => {
       const html = '<pre><code>```\nSome code with backticks\n```</code></pre>';
       const result = htmlToMarkdown(html);
-      
+
       // Should use more than 3 backticks to escape the existing ones
       expect(result).toMatch(/^`{4,}/);
       expect(result).toMatch(/`{4,}$/);
@@ -370,7 +373,7 @@ describe('htmlToMarkdown', () => {
         \`\`\`</code></pre>
       `;
       const result = htmlToMarkdown(html);
-      
+
       expect(result).toContain('`simple`');
       expect(result).toMatch(/`{4,}\n.*javascript.*\n`{4,}/s);
     });

@@ -10,7 +10,7 @@ import {
   preserveIntentionalLineBreaks,
   processSpaces,
   normalizeLineBreaks,
-  enhancedWhitespaceProcessing
+  enhancedWhitespaceProcessing,
 } from '../dom';
 
 describe('Enhanced Whitespace and Line Break Processing', () => {
@@ -78,10 +78,10 @@ describe('Enhanced Whitespace and Line Break Processing', () => {
 
     test('should handle user content differently from assistant content', () => {
       const input = 'This is text\nwith breaks';
-      
+
       const userResult = preserveIntentionalLineBreaks(input, { contentType: 'user' });
       const assistantResult = preserveIntentionalLineBreaks(input, { contentType: 'assistant' });
-      
+
       // User processing should be more aggressive in removing breaks
       expect(userResult).toBe('This is text with breaks');
       // Assistant processing should be more conservative
@@ -123,10 +123,13 @@ describe('Enhanced Whitespace and Line Break Processing', () => {
 
     test('should handle content type specific processing', () => {
       const input = '  - List item\n    - Nested item';
-      
+
       const userResult = processSpaces(input, { contentType: 'user' });
-      const assistantResult = processSpaces(input, { contentType: 'assistant', preserveIndentation: true });
-      
+      const assistantResult = processSpaces(input, {
+        contentType: 'assistant',
+        preserveIndentation: true,
+      });
+
       // Assistant should preserve list indentation better
       expect(assistantResult).toContain('  - List item\n  - Nested item');
     });
@@ -138,9 +141,9 @@ describe('Enhanced Whitespace and Line Break Processing', () => {
       const result = processWhitespaceAndLineBreaks(input, {
         normalizeLineBreaks: true,
         removeExtraSpaces: true,
-        preserveLineBreaks: true
+        preserveLineBreaks: true,
       });
-      
+
       expect(result).toContain('Text');
       expect(result).toContain('with multiple spaces');
       expect(result).toContain('and line breaks.');
@@ -150,20 +153,20 @@ describe('Enhanced Whitespace and Line Break Processing', () => {
 
     test('should handle different content types appropriately', () => {
       const input = 'User message<br>with   spaces\nand breaks';
-      
+
       const userResult = processWhitespaceAndLineBreaks(input, {
         contentType: 'user',
         normalizeLineBreaks: true,
-        removeExtraSpaces: true
+        removeExtraSpaces: true,
       });
-      
+
       const assistantResult = processWhitespaceAndLineBreaks(input, {
         contentType: 'assistant',
         normalizeLineBreaks: true,
         removeExtraSpaces: true,
-        hasMarkdown: true
+        hasMarkdown: true,
       });
-      
+
       expect(userResult).toBeTruthy();
       expect(assistantResult).toBeTruthy();
       // Both should process the content but potentially differently
@@ -173,9 +176,9 @@ describe('Enhanced Whitespace and Line Break Processing', () => {
       const input = 'Text\n```\ncode   with   spaces\n```\nMore text';
       const result = processWhitespaceAndLineBreaks(input, {
         hasCodeBlocks: true,
-        preserveIndentation: true
+        preserveIndentation: true,
       });
-      
+
       expect(result).toContain('```');
       expect(result).toContain('code');
       expect(result).toContain('spaces');
@@ -188,17 +191,17 @@ describe('Enhanced Whitespace and Line Break Processing', () => {
     test('should detect and handle different content characteristics', () => {
       const codeInput = 'Text with `inline code` and\n```\ncode block\n```';
       const result = enhancedWhitespaceProcessing(codeInput, { role: 'assistant' });
-      
+
       expect(result).toBeTruthy();
       expect(result.length).toBeGreaterThan(0);
     });
 
     test('should handle user vs assistant content differently', () => {
       const input = 'Message   with    extra   spaces\nand line breaks';
-      
+
       const userResult = enhancedWhitespaceProcessing(input, { role: 'user' });
       const assistantResult = enhancedWhitespaceProcessing(input, { role: 'assistant' });
-      
+
       expect(userResult).toBeTruthy();
       expect(assistantResult).toBeTruthy();
       // Results should be processed but may differ based on role
@@ -208,9 +211,9 @@ describe('Enhanced Whitespace and Line Break Processing', () => {
       const input = 'Text with **bold** and *italic* formatting\n- List item\n- Another item';
       const result = enhancedWhitespaceProcessing(input, {
         role: 'assistant',
-        preserveFormatting: true
+        preserveFormatting: true,
       });
-      
+
       expect(result).toContain('**bold**');
       expect(result).toContain('*italic*');
       expect(result).toContain('- List item');
@@ -259,16 +262,16 @@ function example() {
 }
         </code></pre>
       `;
-      
+
       const result = processWhitespaceAndLineBreaks(complexInput, {
         contentType: 'assistant',
         hasCodeBlocks: true,
         hasMarkdown: true,
         normalizeLineBreaks: true,
         removeExtraSpaces: true,
-        preserveIndentation: true
+        preserveIndentation: true,
       });
-      
+
       expect(result).toBeTruthy();
       expect(result.length).toBeGreaterThan(0);
       // Should preserve code formatting while cleaning up other content
@@ -276,14 +279,14 @@ function example() {
 
     test('should maintain performance with large content', () => {
       const largeInput = 'Text with spaces   and breaks\n'.repeat(1000);
-      
+
       const startTime = performance.now();
       const result = processWhitespaceAndLineBreaks(largeInput, {
         normalizeLineBreaks: true,
-        removeExtraSpaces: true
+        removeExtraSpaces: true,
       });
       const endTime = performance.now();
-      
+
       expect(result).toBeTruthy();
       expect(endTime - startTime).toBeLessThan(100); // Should complete in under 100ms
     });

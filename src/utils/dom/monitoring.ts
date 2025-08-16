@@ -74,15 +74,20 @@ export class DOMParsingLogger {
       elementsFound,
       duration,
       errors: [...errors],
-      performanceMetrics: ConversationPerformanceMonitor.getMetrics()
+      performanceMetrics: ConversationPerformanceMonitor.getMetrics(),
     };
 
     this.addLog(log);
 
     if (success) {
-      console.log(`✅ Selector strategy '${strategy}' succeeded: ${elementsFound} elements in ${duration.toFixed(2)}ms`);
+      console.log(
+        `✅ Selector strategy '${strategy}' succeeded: ${elementsFound} elements in ${duration.toFixed(2)}ms`
+      );
     } else {
-      console.warn(`❌ Selector strategy '${strategy}' failed in ${duration.toFixed(2)}ms:`, errors);
+      console.warn(
+        `❌ Selector strategy '${strategy}' failed in ${duration.toFixed(2)}ms:`,
+        errors
+      );
     }
   }
 
@@ -104,7 +109,7 @@ export class DOMParsingLogger {
       method,
       contentLength,
       errors: [...errors],
-      performanceMetrics: ConversationPerformanceMonitor.getMetrics()
+      performanceMetrics: ConversationPerformanceMonitor.getMetrics(),
     };
 
     this.addLog(log);
@@ -135,13 +140,16 @@ export class DOMParsingLogger {
       duration,
       errors: [...errors],
       performanceMetrics: ConversationPerformanceMonitor.getMetrics(),
-      success: successfulMessages > 0
+      success: successfulMessages > 0,
     };
 
     this.addLog(log);
 
-    const successRate = totalMessages > 0 ? (successfulMessages / totalMessages * 100).toFixed(1) : '0';
-    console.log(`📊 Parsing session completed: ${successfulMessages}/${totalMessages} messages (${successRate}%) using '${strategy}' in ${duration.toFixed(2)}ms`);
+    const successRate =
+      totalMessages > 0 ? ((successfulMessages / totalMessages) * 100).toFixed(1) : '0';
+    console.log(
+      `📊 Parsing session completed: ${successfulMessages}/${totalMessages} messages (${successRate}%) using '${strategy}' in ${duration.toFixed(2)}ms`
+    );
 
     if (errors.length > 0) {
       console.warn(`⚠️ Session errors (${errors.length}):`, errors.slice(0, 3)); // Show first 3 errors
@@ -189,10 +197,13 @@ export class DOMParsingLogger {
     const averagePerformance = sessionLogs.length > 0 ? totalDuration / sessionLogs.length : 0;
 
     const allErrors = sessionLogs.flatMap(log => log.errors);
-    const errorCounts = allErrors.reduce((counts, error) => {
-      counts[error] = (counts[error] || 0) + 1;
-      return counts;
-    }, {} as Record<string, number>);
+    const errorCounts = allErrors.reduce(
+      (counts, error) => {
+        counts[error] = (counts[error] || 0) + 1;
+        return counts;
+      },
+      {} as Record<string, number>
+    );
 
     const commonErrors = Object.entries(errorCounts)
       .sort(([, a], [, b]) => (b as number) - (a as number))
@@ -203,7 +214,7 @@ export class DOMParsingLogger {
       totalSessions: sessionLogs.length,
       successfulStrategies,
       averagePerformance,
-      commonErrors
+      commonErrors,
     };
   }
 

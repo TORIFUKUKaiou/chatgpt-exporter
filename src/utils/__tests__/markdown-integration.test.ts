@@ -6,22 +6,18 @@
 
 import { describe, test, expect, beforeEach } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { 
-  extractTextContent, 
-  htmlToMarkdown,
-  ExtractionOptions 
-} from '../dom';
+import { extractTextContent, htmlToMarkdown, ExtractionOptions } from '../dom';
 
 // Mock the performance monitoring and logging functions
 const mockConversationPerformanceMonitor = {
   start: () => {},
   end: () => 0,
-  getMetrics: () => ({})
+  getMetrics: () => ({}),
 };
 
 const mockDOMParsingLogger = {
   logContentExtraction: () => {},
-  logSelectorStrategy: () => {}
+  logSelectorStrategy: () => {},
 };
 
 // Make them available globally
@@ -56,7 +52,7 @@ describe('Markdown Conversion Integration', () => {
       const options: ExtractionOptions = {
         role: 'assistant',
         preserveMarkdown: true,
-        decodeEntities: true
+        decodeEntities: true,
       };
 
       const result = extractTextContent(element, options);
@@ -80,7 +76,7 @@ describe('Markdown Conversion Integration', () => {
       const options: ExtractionOptions = {
         role: 'user',
         preserveMarkdown: false,
-        decodeEntities: true
+        decodeEntities: true,
       };
 
       const result = extractTextContent(element, options);
@@ -106,7 +102,7 @@ describe('Markdown Conversion Integration', () => {
       const options: ExtractionOptions = {
         role: 'assistant',
         preserveMarkdown: true,
-        decodeEntities: true
+        decodeEntities: true,
       };
 
       const result = extractTextContent(element, options);
@@ -133,7 +129,7 @@ describe('Markdown Conversion Integration', () => {
       const options: ExtractionOptions = {
         role: 'assistant',
         preserveMarkdown: true,
-        decodeEntities: true
+        decodeEntities: true,
       };
 
       const result = extractTextContent(element, options);
@@ -152,7 +148,7 @@ describe('Markdown Conversion Integration', () => {
       const options: ExtractionOptions = {
         role: 'assistant',
         preserveMarkdown: true,
-        decodeEntities: true
+        decodeEntities: true,
       };
 
       const result = extractTextContent(element, options);
@@ -165,7 +161,7 @@ describe('Markdown Conversion Integration', () => {
 
     test('should preserve existing code block handling', () => {
       const element = document.createElement('div');
-      element.innerHTML = 
+      element.innerHTML =
         '<pre><code>' +
         'function test() {\n' +
         '  console.log("with ``` backticks");\n' +
@@ -176,7 +172,7 @@ describe('Markdown Conversion Integration', () => {
       const options: ExtractionOptions = {
         role: 'assistant',
         preserveMarkdown: true,
-        decodeEntities: true
+        decodeEntities: true,
       };
 
       const result = extractTextContent(element, options);
@@ -202,7 +198,7 @@ describe('Markdown Conversion Integration', () => {
       const options: ExtractionOptions = {
         role: 'assistant',
         preserveMarkdown: true,
-        decodeEntities: true
+        decodeEntities: true,
       };
 
       const result = extractTextContent(element, options);
@@ -211,7 +207,7 @@ describe('Markdown Conversion Integration', () => {
       // The content should be converted to markdown
       expect(result.content).toContain('## Test');
       expect(result.content).toContain('Content');
-      
+
       // But it should not be wrapped in code blocks (that's exportToMarkdown's job)
       expect(result.content).not.toMatch(/^```/);
       expect(result.content).not.toMatch(/```$/);
@@ -226,7 +222,7 @@ describe('Markdown Conversion Integration', () => {
       const options: ExtractionOptions = {
         role: 'assistant',
         preserveMarkdown: true,
-        decodeEntities: true
+        decodeEntities: true,
       };
 
       const result = extractTextContent(element, options);
@@ -242,7 +238,7 @@ describe('Markdown Conversion Integration', () => {
       const options: ExtractionOptions = {
         role: 'assistant',
         preserveMarkdown: true,
-        decodeEntities: true
+        decodeEntities: true,
       };
 
       const result = extractTextContent(element, options);
@@ -253,13 +249,15 @@ describe('Markdown Conversion Integration', () => {
 
     test('should maintain performance with large content', () => {
       const element = document.createElement('div');
-      const largeContent = Array(100).fill('<p>Test paragraph with <strong>bold</strong> text.</p>').join('');
+      const largeContent = Array(100)
+        .fill('<p>Test paragraph with <strong>bold</strong> text.</p>')
+        .join('');
       element.innerHTML = largeContent;
 
       const options: ExtractionOptions = {
         role: 'assistant',
         preserveMarkdown: true,
-        decodeEntities: true
+        decodeEntities: true,
       };
 
       const startTime = performance.now();

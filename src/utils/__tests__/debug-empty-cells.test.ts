@@ -11,10 +11,10 @@ describe('Debug Empty Cells', () => {
     global.HTMLElement = dom.window.HTMLElement;
     global.NodeList = dom.window.NodeList;
     global.CSS = {
-      supports: () => true
+      supports: () => true,
     } as any;
     global.performance = {
-      now: () => Date.now()
+      now: () => Date.now(),
     } as any;
   });
 
@@ -39,23 +39,23 @@ describe('Debug Empty Cells', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     console.log('Empty cells output:');
     console.log(JSON.stringify(result, null, 2));
     console.log('Raw output:');
     console.log(result);
-    
+
     // Show each line
     const lines = result.split('\n');
     lines.forEach((line, index) => {
       console.log(`Line ${index}: "${line}"`);
     });
-    
+
     expect(result).toContain('|');
   });
 });

@@ -14,10 +14,10 @@ describe('Table Conversion Enhancement Tests (Task 3.8)', () => {
     global.HTMLElement = dom.window.HTMLElement;
     global.NodeList = dom.window.NodeList;
     global.CSS = {
-      supports: () => true
+      supports: () => true,
     } as any;
     global.performance = {
-      now: () => Date.now()
+      now: () => Date.now(),
     } as any;
   });
 
@@ -39,12 +39,12 @@ describe('Table Conversion Enhancement Tests (Task 3.8)', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should convert to proper Markdown table format
     expect(result).toContain('| Header 1 | Header 2 |');
     expect(result).toContain('| --- | --- |');
@@ -75,12 +75,12 @@ describe('Table Conversion Enhancement Tests (Task 3.8)', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should detect headers and generate proper separator
     expect(result).toContain('| Name | Age | City |');
     expect(result).toContain('| --- | --- | --- |');
@@ -109,12 +109,12 @@ describe('Table Conversion Enhancement Tests (Task 3.8)', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should format all data rows properly
     expect(result).toContain('| Product | Price |');
     expect(result).toContain('| --- | --- |');
@@ -144,12 +144,12 @@ describe('Table Conversion Enhancement Tests (Task 3.8)', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should escape pipe characters in cell content
     expect(result).toContain('| Command | Description |');
     expect(result).toContain('| --- | --- |');
@@ -183,12 +183,12 @@ describe('Table Conversion Enhancement Tests (Task 3.8)', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should convert line breaks to spaces in table cells
     expect(result).toContain('| Item | Description |');
     expect(result).toContain('| --- | --- |');
@@ -196,9 +196,11 @@ describe('Table Conversion Enhancement Tests (Task 3.8)', () => {
     expect(result).toContain('This has line breaks in it');
     expect(result).toContain('Another item');
     expect(result).toContain('With newlines');
-    
+
     // Should not contain actual newlines within table cells
-    const tableLines = result.split('\n').filter(line => line.includes('|') && !line.includes('---'));
+    const tableLines = result
+      .split('\n')
+      .filter(line => line.includes('|') && !line.includes('---'));
     tableLines.forEach(line => {
       // Each table row should be on a single line
       expect(line.split('|').length).toBeGreaterThan(2); // Should have proper cell structure
@@ -236,24 +238,24 @@ describe('Table Conversion Enhancement Tests (Task 3.8)', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should handle HTML elements within table cells
     expect(result).toContain('| Feature | Status | Notes |');
     expect(result).toContain('| --- | --- | --- |');
-    
+
     // Should preserve text content while handling HTML elements
     expect(result).toContain('Authentication'); // from <strong>
     expect(result).toContain('Database'); // from <em>
     expect(result).toContain('API'); // from <code>
-    
+
     // Should escape pipe characters
     expect(result).toContain('OAuth 2.0 \\| JWT tokens');
-    
+
     // Should handle line breaks
     expect(result).toContain('PostgreSQL with migrations');
     expect(result).toContain('REST & GraphQL endpoints');
@@ -277,12 +279,12 @@ describe('Table Conversion Enhancement Tests (Task 3.8)', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should treat first row as header when no th elements exist
     expect(result).toContain('| Column 1 | Column 2 |');
     expect(result).toContain('| --- | --- |');
@@ -311,12 +313,12 @@ describe('Table Conversion Enhancement Tests (Task 3.8)', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should handle empty cells with at least a space
     expect(result).toContain('| Name | Value |');
     expect(result).toContain('| --- | --- |');

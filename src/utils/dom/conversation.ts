@@ -1,13 +1,5 @@
-import {
-  SelectorStrategy,
-  SelectorStrategyLog,
-  DOMParsingLog
-} from './types';
-import {
-  SELECTOR_STRATEGIES,
-  SELECTORS,
-  trySelectorsAll
-} from './selectors';
+import { SelectorStrategy, SelectorStrategyLog, DOMParsingLog } from './types';
+import { SELECTOR_STRATEGIES, SELECTORS, trySelectorsAll } from './selectors';
 import { ConversationPerformanceMonitor, DOMParsingLogger } from './monitoring';
 
 /**
@@ -38,12 +30,15 @@ export function testSelectorStrategy(strategy: SelectorStrategy): SelectorStrate
           errors.push(`Selector '${selector}' found no elements`);
         }
       } catch (error) {
-        errors.push(`Selector '${selector}' failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        errors.push(
+          `Selector '${selector}' failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+        );
       }
     }
-
   } catch (error) {
-    errors.push(`Strategy test failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    errors.push(
+      `Strategy test failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
   }
 
   const endTime = performance.now();
@@ -58,8 +53,8 @@ export function testSelectorStrategy(strategy: SelectorStrategy): SelectorStrate
     selectors: {
       messageElements: strategy.selectors.messageElements,
       userMessages: strategy.selectors.userMessages,
-      assistantMessages: strategy.selectors.assistantMessages
-    }
+      assistantMessages: strategy.selectors.assistantMessages,
+    },
   };
 }
 
@@ -127,8 +122,8 @@ export function getConversationStats(): {
       selectors: {
         messageElements: [SELECTORS.messageElements],
         userMessages: [SELECTORS.userMessages],
-        assistantMessages: [SELECTORS.assistantMessages]
-      }
+        assistantMessages: [SELECTORS.assistantMessages],
+      },
     });
   }
 
@@ -143,7 +138,7 @@ export function getConversationStats(): {
       totalMessages,
       userMessages,
       assistantMessages,
-      hasContent: totalMessages > 0
+      hasContent: totalMessages > 0,
     },
     strategyPerformance: strategyResults.map(r => ({
       strategy: r.strategyName,
@@ -154,36 +149,42 @@ export function getConversationStats(): {
       selectors: {
         messageElements: r.selectors.messageElements.length,
         userMessages: r.selectors.userMessages.length,
-        assistantMessages: r.selectors.assistantMessages.length
-      }
+        assistantMessages: r.selectors.assistantMessages.length,
+      },
     })),
     performanceMetrics: {
       totalAnalysisTime: `${duration.toFixed(2)}ms`,
-      averageStrategyTime: strategyResults.length > 0
-        ? `${(strategyResults.reduce((sum, r) => sum + r.performanceMs, 0) / strategyResults.length).toFixed(2)}ms`
-        : '0ms'
-    }
+      averageStrategyTime:
+        strategyResults.length > 0
+          ? `${(strategyResults.reduce((sum, r) => sum + r.performanceMs, 0) / strategyResults.length).toFixed(2)}ms`
+          : '0ms',
+    },
   });
 
   // Log detailed error information if any strategies failed
   const failedStrategies = strategyResults.filter(r => !r.success);
   if (failedStrategies.length > 0) {
-    console.warn('⚠️ Failed Strategy Details:', failedStrategies.map(r => ({
-      strategy: r.strategyName,
-      errors: r.errors,
-      testedSelectors: r.selectors.messageElements
-    })));
+    console.warn(
+      '⚠️ Failed Strategy Details:',
+      failedStrategies.map(r => ({
+        strategy: r.strategyName,
+        errors: r.errors,
+        testedSelectors: r.selectors.messageElements,
+      }))
+    );
   }
 
   // Log successful strategy details for debugging
   if (successfulStrategy !== 'none') {
-    const successfulStrategyResult = strategyResults.find(r => r.strategyName === successfulStrategy);
+    const successfulStrategyResult = strategyResults.find(
+      r => r.strategyName === successfulStrategy
+    );
     if (successfulStrategyResult) {
       console.log('✅ Successful Strategy Details:', {
         strategy: successfulStrategy,
         elementsFound: successfulStrategyResult.elementsFound,
         performance: `${successfulStrategyResult.performanceMs.toFixed(2)}ms`,
-        selectors: successfulStrategyResult.selectors
+        selectors: successfulStrategyResult.selectors,
       });
     }
   }
@@ -195,7 +196,7 @@ export function getConversationStats(): {
     hasContent: totalMessages > 0,
     detectionMethod: successfulStrategy,
     strategyResults,
-    performanceMetrics: ConversationPerformanceMonitor.getMetrics()
+    performanceMetrics: ConversationPerformanceMonitor.getMetrics(),
   };
 }
 
@@ -250,7 +251,7 @@ export function getDebugInfo(): {
   const currentPage = {
     url: window.location.href,
     title: document.title,
-    domain: window.location.hostname
+    domain: window.location.hostname,
   };
 
   // Analyze DOM state
@@ -259,14 +260,14 @@ export function getDebugInfo(): {
   const domState = {
     isValidPage,
     hasConversationContent: stats.hasContent,
-    totalElements: document.querySelectorAll('*').length
+    totalElements: document.querySelectorAll('*').length,
   };
 
   // Get strategy analysis
   const strategyAnalysis = {
     availableStrategies: SELECTOR_STRATEGIES.map(s => s.name),
     lastSuccessfulStrategy: stats.detectionMethod,
-    strategyResults: stats.strategyResults
+    strategyResults: stats.strategyResults,
   };
 
   // Get performance metrics
@@ -280,7 +281,7 @@ export function getDebugInfo(): {
     domState,
     strategyAnalysis,
     performanceMetrics,
-    recentLogs
+    recentLogs,
   };
 
   // Log debug info to console for easy access

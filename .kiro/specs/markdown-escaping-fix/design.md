@@ -11,20 +11,25 @@ ChatGPT Export ExtensionのMarkdown出力において、ユーザーコンテン
 **基本方針**: ユーザーの全メッセージ内容を4個のバッククォートで囲むコードブロックとして出力
 
 **出力形式**:
+
 ```markdown
 ## conversations
 
 ### user
-````
+```
+
 ユーザーのメッセージ内容
 （どんなMarkdown記法が含まれても安全）
-````
+
+```
 
 ### assistant
-````
+```
+
 アシスタントの返答内容
 （どんなMarkdown記法が含まれても安全）
-````
+
+`````
 ```
 
 ## 技術設計
@@ -40,7 +45,7 @@ ChatGPT Export ExtensionのMarkdown出力において、ユーザーコンテン
 function determineBacktickCount(content: string): number {
   // コンテンツ内の最大連続バッククォート数を検出
   const maxConsecutiveBackticks = findMaxConsecutiveBackticks(content);
-  
+
   // 最大数 + 1個を使用（最低4個）
   return Math.max(4, maxConsecutiveBackticks + 1);
 }
@@ -64,7 +69,7 @@ export function exportToMarkdown(messages: ConversationMessage[]): string {
   }
 
   const markdownParts: string[] = [];
-  
+
   // メインヘッダー
   markdownParts.push('## conversations');
   markdownParts.push('');
@@ -72,11 +77,11 @@ export function exportToMarkdown(messages: ConversationMessage[]): string {
   for (const message of messages) {
     // ロールヘッダー
     markdownParts.push(`### ${message.role}`);
-    
+
     // コンテンツをコードブロックで囲む
     const backtickCount = determineBacktickCount(message.content);
     const backticks = '`'.repeat(backtickCount);
-    
+
     markdownParts.push(backticks);
     markdownParts.push(message.content);
     markdownParts.push(backticks);
@@ -94,13 +99,15 @@ export function exportToMarkdown(messages: ConversationMessage[]): string {
 **出力**:
 ```markdown
 ### user
-````
+`````
+
 Hello # World
+
 ````
 ```
 
 #### ケース2: 3個バッククォートを含むコンテンツ
-**入力**: 
+**入力**:
 ```
 ```javascript
 console.log("hello");
@@ -110,10 +117,12 @@ console.log("hello");
 ```markdown
 ### user
 ````
+
 ```javascript
-console.log("hello");
+console.log('hello');
 ```
-````
+
+`````
 ```
 
 #### ケース3: 4個バッククォートを含むコンテンツ
@@ -122,10 +131,12 @@ console.log("hello");
 ```markdown
 ### user
 `````
-````markdown
+
+```markdown
 # Title
-````
-`````
+```
+
+``````
 ```
 
 ### 4. パフォーマンス考慮
@@ -214,3 +225,4 @@ const testCases = [
 *Design Document Version: 1.0*
 *Created: 2025-08-13T10:28:34.604Z*
 *Approved Method: コードブロック方式 + 動的バッククォート調整*
+``````

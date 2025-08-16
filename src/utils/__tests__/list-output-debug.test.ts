@@ -11,10 +11,10 @@ describe('List Output Debug Tests', () => {
     global.HTMLElement = dom.window.HTMLElement;
     global.NodeList = dom.window.NodeList;
     global.CSS = {
-      supports: () => true
+      supports: () => true,
     } as any;
     global.performance = {
-      now: () => Date.now()
+      now: () => Date.now(),
     } as any;
   });
 
@@ -29,19 +29,19 @@ describe('List Output Debug Tests', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     console.log('=== UL OUTPUT ===');
     console.log(JSON.stringify(result, null, 2));
     console.log('=== UL LINES ===');
     result.split('\n').forEach((line, index) => {
       console.log(`${index}: "${line}"`);
     });
-    
+
     expect(result).toBeTruthy();
   });
 
@@ -56,19 +56,19 @@ describe('List Output Debug Tests', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     console.log('=== OL OUTPUT ===');
     console.log(JSON.stringify(result, null, 2));
     console.log('=== OL LINES ===');
     result.split('\n').forEach((line, index) => {
       console.log(`${index}: "${line}"`);
     });
-    
+
     expect(result).toBeTruthy();
   });
 
@@ -84,19 +84,19 @@ describe('List Output Debug Tests', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     console.log('=== MIXED OUTPUT ===');
     console.log(JSON.stringify(result, null, 2));
     console.log('=== MIXED LINES ===');
     result.split('\n').forEach((line, index) => {
       console.log(`${index}: "${line}"`);
     });
-    
+
     expect(result).toBeTruthy();
   });
 });

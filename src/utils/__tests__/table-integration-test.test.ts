@@ -11,10 +11,10 @@ describe('Table Integration with extractFromContentElements (Task 3.8)', () => {
     global.HTMLElement = dom.window.HTMLElement;
     global.NodeList = dom.window.NodeList;
     global.CSS = {
-      supports: () => true
+      supports: () => true,
     } as any;
     global.performance = {
-      now: () => Date.now()
+      now: () => Date.now(),
     } as any;
   });
 
@@ -46,24 +46,24 @@ describe('Table Integration with extractFromContentElements (Task 3.8)', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should contain the heading
     expect(result).toContain('Data Analysis Results');
-    
+
     // Should contain the paragraph before table
     expect(result).toContain('Here are the findings from our analysis:');
-    
+
     // Should contain properly formatted table
     expect(result).toContain('| Metric | Value | Change |');
     expect(result).toContain('| --- | --- | --- |');
     expect(result).toContain('| Users | 1,234 | +15% |');
     expect(result).toContain('| Revenue | $45,678 | +8% |');
-    
+
     // Should contain the paragraph after table
     expect(result).toContain('These results show positive growth across all metrics.');
   });
@@ -93,22 +93,22 @@ describe('Table Integration with extractFromContentElements (Task 3.8)', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should handle HTML elements within table cells
     expect(result).toContain('| Feature | Status | Details |');
     expect(result).toContain('| --- | --- | --- |');
-    
+
     // Should extract text content from HTML elements
     expect(result).toContain('Authentication'); // from <strong>
     expect(result).toContain('Complete'); // from <em>
     expect(result).toContain('JWT'); // from <code>
     expect(result).toContain('API'); // from <a>
-    
+
     // Should handle line breaks in cells
     expect(result).toContain('REST endpoints with validation');
   });
@@ -135,12 +135,12 @@ describe('Table Integration with extractFromContentElements (Task 3.8)', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should escape pipe characters in cell content
     expect(result).toContain('grep "pattern" \\| sort');
     expect(result).toContain('Search and sort \\| pipe usage');
@@ -187,22 +187,22 @@ describe('Table Integration with extractFromContentElements (Task 3.8)', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should contain heading
     expect(result).toContain('Project Status');
-    
+
     // Should contain properly formatted table with thead/tbody structure
     expect(result).toContain('| Component | Progress | Notes |');
     expect(result).toContain('| --- | --- | --- |');
     expect(result).toContain('| Frontend | 90% | Almost done Need testing |');
     expect(result).toContain('| Backend | 75% | API complete \\| DB pending |');
     expect(result).toContain('| Testing | 50% | Unit tests \\| Integration tests |');
-    
+
     // Should contain list after table
     expect(result).toContain('Next milestone: Complete testing');
     expect(result).toContain('Target date: End of month');
@@ -220,16 +220,16 @@ describe('Table Integration with extractFromContentElements (Task 3.8)', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should contain paragraphs but handle empty table gracefully
     expect(result).toContain("Here's an empty table:");
     expect(result).toContain('Table was empty.');
-    
+
     // Should not crash or produce invalid markdown
     expect(result).toBeTruthy();
   });
@@ -249,12 +249,12 @@ describe('Table Integration with extractFromContentElements (Task 3.8)', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should create proper table structure even with only headers
     expect(result).toContain('| Column 1 | Column 2 | Column 3 |');
     expect(result).toContain('| --- | --- | --- |');

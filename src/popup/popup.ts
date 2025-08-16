@@ -4,7 +4,13 @@
  */
 
 import type { ExportSettings, ChromeMessage, ChromeResponse } from '../types/types';
-import { exportToMarkdown, exportToJSON, downloadFile, generateExportFilename, getMimeType } from '../utils/export';
+import {
+  exportToMarkdown,
+  exportToJSON,
+  downloadFile,
+  generateExportFilename,
+  getMimeType,
+} from '../utils/export';
 
 // DOM element references
 let formatRadios: NodeListOf<HTMLInputElement>;
@@ -56,10 +62,10 @@ export async function handleExport(): Promise<void> {
 
     // Get current settings
     const settings = await getCurrentSettings();
-    
+
     // Get active tab
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    
+
     if (!tab || !tab.id) {
       throw new Error('No active tab found. Please refresh the page and try again.');
     }
@@ -70,7 +76,9 @@ export async function handleExport(): Promise<void> {
 
     // Validate domain first
     if (!tab.url.includes('chatgpt.com')) {
-      throw new Error('This extension only works on chatgpt.com. Please navigate to ChatGPT first.');
+      throw new Error(
+        'This extension only works on chatgpt.com. Please navigate to ChatGPT first.'
+      );
     }
 
     // Validate domain and page content via content script
@@ -82,13 +90,15 @@ export async function handleExport(): Promise<void> {
     }
 
     if (!domainValidation) {
-      throw new Error('This extension only works on ChatGPT conversation pages. Please navigate to a conversation first.');
+      throw new Error(
+        'This extension only works on ChatGPT conversation pages. Please navigate to a conversation first.'
+      );
     }
 
     // Send export message to content script
     const message: ChromeMessage = {
       action: 'export',
-      data: { settings }
+      data: { settings },
     };
 
     let response: ChromeResponse;
@@ -97,22 +107,22 @@ export async function handleExport(): Promise<void> {
     } catch (error) {
       throw new Error('Unable to access page content. Please refresh the page and try again.');
     }
-    
+
     if (response.success && response.data) {
       console.log('Conversation data extracted:', response.data);
       console.log(`Found ${response.data.length} messages`);
-      
+
       // Validate that we have messages to export
       if (!response.data || response.data.length === 0) {
         throw new Error('No conversation messages found. Please start a conversation first.');
       }
-      
+
       // Generate export content based on selected format
       const messages = response.data;
       let content: string;
       let filename: string;
       let mimeType: string;
-      
+
       try {
         if (settings.format === 'json') {
           const exportData = exportToJSON(messages);
@@ -127,15 +137,19 @@ export async function handleExport(): Promise<void> {
       } catch (error) {
         throw new Error('Failed to generate export content. Please try again.');
       }
-      
+
       // Trigger download
       try {
         downloadFile(content, filename, mimeType);
       } catch (error) {
-        throw new Error('Failed to download file. Please check your browser settings and try again.');
+        throw new Error(
+          'Failed to download file. Please check your browser settings and try again.'
+        );
       }
-      
-      showStatus(`Successfully exported ${messages.length} messages as ${settings.format.toUpperCase()}!`);
+
+      showStatus(
+        `Successfully exported ${messages.length} messages as ${settings.format.toUpperCase()}!`
+      );
       // Auto-clear success message after 5 seconds
       setTimeout(() => clearStatus(), 5000);
     } else {
@@ -145,7 +159,8 @@ export async function handleExport(): Promise<void> {
     }
   } catch (error) {
     console.error('Export failed:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Export failed. Please try again.';
+    const errorMessage =
+      error instanceof Error ? error.message : 'Export failed. Please try again.';
     showError(errorMessage);
   } finally {
     setExportButtonState(false);
@@ -160,7 +175,7 @@ export async function updateUI(): Promise<void> {
   try {
     // Get current tab
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    
+
     if (!tab || !tab.id || !tab.url) {
       disableExport('Unable to access current tab. Please refresh the page and try again.');
       return;
@@ -168,9 +183,11 @@ export async function updateUI(): Promise<void> {
 
     // Check if we're on ChatGPT domain
     const isValidDomain = tab.url.includes('chatgpt.com');
-    
+
     if (!isValidDomain) {
-      disableExport('This extension only works on chatgpt.com. Please navigate to ChatGPT to use this extension.');
+      disableExport(
+        'This extension only works on chatgpt.com. Please navigate to ChatGPT to use this extension.'
+      );
       return;
     }
 
@@ -178,22 +195,25 @@ export async function updateUI(): Promise<void> {
     try {
       const domainValidation = await validateCurrentDomain(tab.id);
       if (!domainValidation) {
-        disableExport('Unable to access ChatGPT page content. Please refresh the page and try again.');
+        disableExport(
+          'Unable to access ChatGPT page content. Please refresh the page and try again.'
+        );
         return;
       }
     } catch (error) {
       // Content script might not be loaded yet, show warning but allow functionality
       console.warn('Content script validation failed:', error);
-      showWarning('Extension may not work properly. Please refresh the page if you encounter issues.');
+      showWarning(
+        'Extension may not work properly. Please refresh the page if you encounter issues.'
+      );
     }
 
     // Enable export functionality
     enableExport();
-    
+
     // Load and apply saved settings
     const settings = await loadSettings();
     applySettingsToUI(settings);
-    
   } catch (error) {
     console.error('Failed to update UI:', error);
     disableExport('Failed to initialize extension. Please refresh the page and try again.');
@@ -206,7 +226,7 @@ export async function updateUI(): Promise<void> {
 function getCurrentSettings(): ExportSettings {
   const selectedFormat = document.querySelector('input[name="format"]:checked') as HTMLInputElement;
   return {
-    format: (selectedFormat?.value as 'md' | 'json') || 'md'
+    format: (selectedFormat?.value as 'md' | 'json') || 'md',
   };
 }
 
@@ -214,7 +234,9 @@ function getCurrentSettings(): ExportSettings {
  * Apply settings to UI elements
  */
 function applySettingsToUI(settings: ExportSettings): void {
-  const formatRadio = document.querySelector(`input[name="format"][value="${settings.format}"]`) as HTMLInputElement;
+  const formatRadio = document.querySelector(
+    `input[name="format"][value="${settings.format}"]`
+  ) as HTMLInputElement;
   if (formatRadio) {
     formatRadio.checked = true;
   }
@@ -227,12 +249,12 @@ async function validateCurrentDomain(tabId: number): Promise<boolean> {
   try {
     const message: ChromeMessage = { action: 'validateDomain' };
     const response: ChromeResponse = await chrome.tabs.sendMessage(tabId, message);
-    
+
     if (response.success && response.data) {
       // Check both domain and page validity
       return response.data.isValidDomain && response.data.isValidPage;
     }
-    
+
     return false;
   } catch (error) {
     console.error('Domain validation failed:', error);
@@ -349,24 +371,24 @@ function handleFormatChange(): void {
  */
 document.addEventListener('DOMContentLoaded', async () => {
   console.log('ChatGPT Export Extension popup loaded');
-  
+
   // Get DOM element references
   formatRadios = document.querySelectorAll('input[name="format"]');
   exportButton = document.getElementById('export-btn') as HTMLButtonElement;
   statusElement = document.getElementById('export-status') as HTMLElement;
   errorElement = document.getElementById('error-message') as HTMLElement;
   warningElement = document.getElementById('warning-message') as HTMLElement;
-  
+
   // Add event listeners
   if (exportButton) {
     exportButton.addEventListener('click', handleExport);
   }
-  
+
   // Add format change listeners
   formatRadios.forEach(radio => {
     radio.addEventListener('change', handleFormatChange);
   });
-  
+
   // Initialize UI state
   await updateUI();
 });

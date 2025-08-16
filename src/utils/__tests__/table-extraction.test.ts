@@ -11,10 +11,10 @@ describe('Table and Heading Extraction Tests', () => {
     global.HTMLElement = dom.window.HTMLElement;
     global.NodeList = dom.window.NodeList;
     global.CSS = {
-      supports: () => true
+      supports: () => true,
     } as any;
     global.performance = {
-      now: () => Date.now()
+      now: () => Date.now(),
     } as any;
   });
 
@@ -27,12 +27,12 @@ describe('Table and Heading Extraction Tests', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     expect(result).toContain('📉 反応が伸びない原因：');
     expect(result).toContain('これは段落のテキストです。');
   });
@@ -67,19 +67,19 @@ describe('Table and Heading Extraction Tests', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should extract heading
     expect(result).toContain('📉 反応が伸びない原因：');
-    
+
     // Should extract table headers
     expect(result).toContain('| 工夫 | 内容 |');
     expect(result).toContain('| --- | --- |');
-    
+
     // Should extract table content in Markdown format
     expect(result).toContain('| タイトル | 問いかけ形式 or 体験共有形式に寄せる');
     expect(result).toContain('| サムネ | 猪木や馬場風の"熱"ビジュアルで一目惹かせる |');
@@ -107,26 +107,26 @@ describe('Table and Heading Extraction Tests', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessage(element);
-    
+
     // Should extract all heading levels
     expect(result).toContain('メインタイトル');
     expect(result).toContain('サブタイトル');
     expect(result).toContain('小見出し');
     expect(result).toContain('詳細見出し');
-    
+
     // Should extract paragraph
     expect(result).toContain('通常の段落テキストです。');
-    
+
     // Should extract list items
     expect(result).toContain('リスト項目1');
     expect(result).toContain('リスト項目2');
     expect(result).toContain('リスト項目3');
-    
+
     // Should extract ordered list items
     expect(result).toContain('番号付きリスト1');
     expect(result).toContain('番号付きリスト2');
@@ -146,12 +146,12 @@ describe('Table and Heading Extraction Tests', () => {
         </div>
       </div>
     `;
-    
+
     document.body.innerHTML = html;
     const element = document.querySelector('[data-message-author-role="assistant"]') as HTMLElement;
-    
+
     const result = extractAssistantMessageWithFallback(element);
-    
+
     expect(result).toContain('ネストした構造のテキスト');
     expect(result).toContain('セクション内のテキスト');
   });

@@ -3,15 +3,12 @@
  * Extracted from index.ts for better code organization
  */
 
-import {
-  ExtractionOptions,
-  ExtractionResult
-} from './types';
+import { ExtractionOptions, ExtractionResult } from './types';
 import {
   SELECTOR_STRATEGIES,
   SELECTORS,
   trySelectorsAll,
-  tryAllSelectorStrategies
+  tryAllSelectorStrategies,
 } from './selectors';
 import { ConversationPerformanceMonitor, DOMParsingLogger } from './monitoring';
 import { ConversationMemoryManager } from './memory';
@@ -19,10 +16,7 @@ import { ConversationMemoryManager } from './memory';
 // Import additional types and functions
 import { ConversationMessage } from '../../types/types';
 import { findMaxConsecutiveBackticks } from '../export';
-import {
-  MarkdownConversionRule,
-  ExtractionMethod
-} from './types';
+import { MarkdownConversionRule, ExtractionMethod } from './types';
 
 /**
  * HTML to Markdown conversion rules for ChatGPT content
@@ -41,7 +35,12 @@ const MARKDOWN_CONVERSION_RULES: MarkdownConversionRule[] = [
 
   // Emphasis and strong - Requirements: 3.9-3.12
   // Enhanced strong tag processing to handle data attributes and nested cases
-  { name: 'strong', pattern: /<strong[^>]*>(.*?)<\/strong>/gis, replacement: '**$1**', priority: 7 },
+  {
+    name: 'strong',
+    pattern: /<strong[^>]*>(.*?)<\/strong>/gis,
+    replacement: '**$1**',
+    priority: 7,
+  },
   { name: 'b', pattern: /<b[^>]*>(.*?)<\/b>/gis, replacement: '**$1**', priority: 8 },
   { name: 'em', pattern: /<em[^>]*>(.*?)<\/em>/gis, replacement: '*$1*', priority: 9 },
   { name: 'i', pattern: /<i[^>]*>(.*?)<\/i>/gis, replacement: '*$1*', priority: 10 },
@@ -49,7 +48,9 @@ const MARKDOWN_CONVERSION_RULES: MarkdownConversionRule[] = [
   // Code elements - Requirements: 3.13-3.15
   { name: 'inline_code', pattern: /<code[^>]*>(.*?)<\/code>/gi, replacement: '`$1`', priority: 11 },
   {
-    name: 'pre_code_block', pattern: /<pre[^>]*><code[^>]*>(.*?)<\/code><\/pre>/gis, replacement: (match, content) => {
+    name: 'pre_code_block',
+    pattern: /<pre[^>]*><code[^>]*>(.*?)<\/code><\/pre>/gis,
+    replacement: (match, content) => {
       // Use existing backtick handling for code blocks
       try {
         const backtickCount = Math.max(4, findMaxConsecutiveBackticks(content) + 1);
@@ -59,10 +60,13 @@ const MARKDOWN_CONVERSION_RULES: MarkdownConversionRule[] = [
         console.warn('Error in pre_code_block conversion:', error);
         return `\`\`\`\`\n${content}\n\`\`\`\``;
       }
-    }, priority: 12
+    },
+    priority: 12,
   },
   {
-    name: 'pre_block', pattern: /<pre[^>]*>(.*?)<\/pre>/gis, replacement: (match, content) => {
+    name: 'pre_block',
+    pattern: /<pre[^>]*>(.*?)<\/pre>/gis,
+    replacement: (match, content) => {
       // Use existing backtick handling for code blocks
       try {
         const backtickCount = Math.max(4, findMaxConsecutiveBackticks(content) + 1);
@@ -72,41 +76,67 @@ const MARKDOWN_CONVERSION_RULES: MarkdownConversionRule[] = [
         console.warn('Error in pre_block conversion:', error);
         return `\`\`\`\`\n${content}\n\`\`\`\``;
       }
-    }, priority: 13
+    },
+    priority: 13,
   },
 
   // Links, quotes, and line breaks - Requirements: 3.16-3.18
-  { name: 'links', pattern: /<a[^>]*href=["']([^"']*)["'][^>]*>(.*?)<\/a>/gi, replacement: '[$2]($1)', priority: 14 },
-  { name: 'blockquote', pattern: /<blockquote[^>]*>(.*?)<\/blockquote>/gis, replacement: '> $1', priority: 15 },
+  {
+    name: 'links',
+    pattern: /<a[^>]*href=["']([^"']*)["'][^>]*>(.*?)<\/a>/gi,
+    replacement: '[$2]($1)',
+    priority: 14,
+  },
+  {
+    name: 'blockquote',
+    pattern: /<blockquote[^>]*>(.*?)<\/blockquote>/gis,
+    replacement: '> $1',
+    priority: 15,
+  },
   { name: 'line_breaks', pattern: /<br[^>]*\/?>/gi, replacement: '\n', priority: 16 },
 
   // Lists - Requirements: 3.7-3.8 (Enhanced nested list processing)
   {
-    name: 'ordered_list', pattern: /<ol[^>]*>(.*?)<\/ol>/gis, replacement: (match, content) => {
+    name: 'ordered_list',
+    pattern: /<ol[^>]*>(.*?)<\/ol>/gis,
+    replacement: (match, content) => {
       return convertOrderedList(content, 0);
-    }, priority: 17
+    },
+    priority: 17,
   },
   {
-    name: 'unordered_list', pattern: /<ul[^>]*>(.*?)<\/ul>/gis, replacement: (match, content) => {
+    name: 'unordered_list',
+    pattern: /<ul[^>]*>(.*?)<\/ul>/gis,
+    replacement: (match, content) => {
       return convertUnorderedList(content, 0);
-    }, priority: 18
+    },
+    priority: 18,
   },
 
   // HTML entities - Requirements: 3.19-3.20
   { name: 'nbsp_entity', pattern: /&nbsp;/gi, replacement: ' ', priority: 19 },
   {
-    name: 'common_entities', pattern: /&(amp|lt|gt|quot|#39|#x27|#x2F);/gi, replacement: (match, entity) => {
+    name: 'common_entities',
+    pattern: /&(amp|lt|gt|quot|#39|#x27|#x2F);/gi,
+    replacement: (match, entity) => {
       const entityMap: Record<string, string> = {
-        'amp': '&', 'lt': '<', 'gt': '>', 'quot': '"', '#39': "'", '#x27': "'", '#x2F': '/'
+        amp: '&',
+        lt: '<',
+        gt: '>',
+        quot: '"',
+        '#39': "'",
+        '#x27': "'",
+        '#x2F': '/',
       };
       return entityMap[entity] || match;
-    }, priority: 20
+    },
+    priority: 20,
   },
 
   // Basic HTML tags cleanup - Requirements: 3.1-3.25
   { name: 'paragraph_tags', pattern: /<p[^>]*>(.*?)<\/p>/gis, replacement: '$1', priority: 21 },
   { name: 'div_tags', pattern: /<div[^>]*>(.*?)<\/div>/gis, replacement: '$1', priority: 22 },
-  { name: 'span_tags', pattern: /<span[^>]*>(.*?)<\/span>/gis, replacement: '$1', priority: 23 }
+  { name: 'span_tags', pattern: /<span[^>]*>(.*?)<\/span>/gis, replacement: '$1', priority: 23 },
 ];
 
 /**
@@ -124,13 +154,15 @@ const EXTRACTION_METHODS: ExtractionMethod[] = [
       if (options?.decodeEntities) {
         return enhancedTextCleanup(content, {
           ...(options.role && { role: options.role }),
-          ...(options.preserveMarkdown !== undefined && { preserveMarkdown: options.preserveMarkdown }),
-          aggressiveCleanup: false
+          ...(options.preserveMarkdown !== undefined && {
+            preserveMarkdown: options.preserveMarkdown,
+          }),
+          aggressiveCleanup: false,
         });
       }
       return content;
     },
-    validate: (content: string) => content.trim().length > 0
+    validate: (content: string) => content.trim().length > 0,
   },
   {
     name: 'innerText_formatted',
@@ -141,13 +173,15 @@ const EXTRACTION_METHODS: ExtractionMethod[] = [
       if (options?.decodeEntities) {
         return enhancedTextCleanup(content, {
           ...(options.role && { role: options.role }),
-          ...(options.preserveMarkdown !== undefined && { preserveMarkdown: options.preserveMarkdown }),
-          aggressiveCleanup: false
+          ...(options.preserveMarkdown !== undefined && {
+            preserveMarkdown: options.preserveMarkdown,
+          }),
+          aggressiveCleanup: false,
         });
       }
       return content;
     },
-    validate: (content: string) => content.trim().length > 0
+    validate: (content: string) => content.trim().length > 0,
   },
   {
     name: 'innerHTML_processed',
@@ -160,7 +194,7 @@ const EXTRACTION_METHODS: ExtractionMethod[] = [
         content = htmlToMarkdown(content, {
           preserveCodeBlocks: true,
           useExistingBacktickHandling: true,
-          enableTableConversion: true
+          enableTableConversion: true,
         });
       } else {
         // Convert <br> tags to line breaks
@@ -173,15 +207,17 @@ const EXTRACTION_METHODS: ExtractionMethod[] = [
       if (options?.decodeEntities) {
         content = enhancedTextCleanup(content, {
           ...(options.role && { role: options.role }),
-          ...(options.preserveMarkdown !== undefined && { preserveMarkdown: options.preserveMarkdown }),
-          aggressiveCleanup: true // More aggressive for innerHTML
+          ...(options.preserveMarkdown !== undefined && {
+            preserveMarkdown: options.preserveMarkdown,
+          }),
+          aggressiveCleanup: true, // More aggressive for innerHTML
         });
       }
 
       return content;
     },
-    validate: (content: string) => content.trim().length > 0
-  }
+    validate: (content: string) => content.trim().length > 0,
+  },
 ];
 
 /**
@@ -199,20 +235,20 @@ export function extractTextContent(
 
   // Enable markdown preservation for assistant messages by default
   // This integrates with the existing extractAssistantMessage function
-  const shouldPreserveMarkdown = options.preserveMarkdown !== false && 
-    (options.role === 'assistant' || !options.role);
+  const shouldPreserveMarkdown =
+    options.preserveMarkdown !== false && (options.role === 'assistant' || !options.role);
 
   // Create enhanced options for extraction methods
   const enhancedOptions: ExtractionOptions = {
     ...options,
     preserveMarkdown: shouldPreserveMarkdown,
     decodeEntities: options.decodeEntities !== false, // Default to true
-    cleanupHtml: options.cleanupHtml !== false // Default to true
+    cleanupHtml: options.cleanupHtml !== false, // Default to true
   };
 
   // Reorder extraction methods based on markdown preservation needs
   let methodsToTry = [...EXTRACTION_METHODS];
-  
+
   // If markdown preservation is enabled, prioritize innerHTML_processed method
   if (shouldPreserveMarkdown) {
     methodsToTry = methodsToTry.sort((a, b) => {
@@ -241,21 +277,26 @@ export function extractTextContent(
 
         // Apply markdown conversion if enabled and content contains HTML
         // This avoids conflicts with existing exportToMarkdown function which handles final formatting
-        if (shouldPreserveMarkdown && method.name === 'innerHTML_processed' && 
-            processedContent.includes('<')) {
+        if (
+          shouldPreserveMarkdown &&
+          method.name === 'innerHTML_processed' &&
+          processedContent.includes('<')
+        ) {
           try {
             const markdownContent = htmlToMarkdown(processedContent, {
               preserveCodeBlocks: true,
               useExistingBacktickHandling: true,
               enableTableConversion: true,
-              chatgptContext: true
+              chatgptContext: true,
             });
-            
+
             // Only use markdown conversion if it produces meaningful content
-            if (markdownContent.trim().length > 0 && 
-                markdownContent.trim() !== processedContent.trim()) {
+            if (
+              markdownContent.trim().length > 0 &&
+              markdownContent.trim() !== processedContent.trim()
+            ) {
               processedContent = markdownContent;
-              
+
               // Log successful markdown conversion
               console.log(`Markdown conversion applied: ${processedContent.length} chars`);
             }
@@ -270,7 +311,7 @@ export function extractTextContent(
           processedContent = enhancedQuoteProcessing(processedContent, {
             ...(options.role && { role: options.role }),
             aggressiveRemoval: options.role === 'user',
-            preserveCodeQuotes: true
+            preserveCodeQuotes: true,
           });
         }
 
@@ -293,8 +334,8 @@ export function extractTextContent(
           metadata: {
             originalLength,
             processedLength: processedContent.length,
-            extractionTime
-          }
+            extractionTime,
+          },
         };
       }
     } catch (error) {
@@ -323,8 +364,8 @@ export function extractTextContent(
     metadata: {
       originalLength,
       processedLength: 0,
-      extractionTime
-    }
+      extractionTime,
+    },
   };
 }
 
@@ -361,19 +402,22 @@ export function parseConversationWithFallback(): ConversationMessage[] {
       length: elementArray.length,
       item: (index: number) => elementArray[index] || null,
       forEach: (callback: (value: Element, key: number, parent: NodeListOf<Element>) => void) => {
-        elementArray.forEach((element, index) => callback(element, index, nodeList as NodeListOf<Element>));
+        elementArray.forEach((element, index) =>
+          callback(element, index, nodeList as NodeListOf<Element>)
+        );
       },
-      [Symbol.iterator]: () => elementArray[Symbol.iterator]()
+      [Symbol.iterator]: () => elementArray[Symbol.iterator](),
     } as unknown as NodeListOf<Element>;
 
     const result = parseConversationWithElements(nodeList, 'fallback_collection');
     ConversationPerformanceMonitor.end('parse_conversation_fallback');
     return result;
-
   } catch (error) {
     ConversationPerformanceMonitor.end('parse_conversation_fallback');
     console.error('All parsing methods failed:', error);
-    throw new Error(`Complete parsing failure: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `Complete parsing failure: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
   }
 }
 
@@ -390,7 +434,9 @@ function collectElementsWithFallback(): Element[] {
       const elements = trySelectorsAll(strategy.selectors.messageElements);
       if (elements && elements.length > 0) {
         collectedElements.push(...Array.from(elements));
-        console.log(`Fallback collection: strategy '${strategy.name}' found ${elements.length} elements`);
+        console.log(
+          `Fallback collection: strategy '${strategy.name}' found ${elements.length} elements`
+        );
       }
     } catch (error) {
       console.warn(`Fallback collection failed for strategy '${strategy.name}':`, error);
@@ -404,7 +450,7 @@ function collectElementsWithFallback(): Element[] {
       'div[class*="flex"]',
       'div[class*="message"]',
       'div[data-testid]',
-      'div[data-message]'
+      'div[data-message]',
     ];
 
     for (const selector of genericSelectors) {
@@ -419,7 +465,9 @@ function collectElementsWithFallback(): Element[] {
 
           if (filteredElements.length > 0) {
             collectedElements.push(...filteredElements);
-            console.log(`Generic collection: selector '${selector}' found ${filteredElements.length} potential elements`);
+            console.log(
+              `Generic collection: selector '${selector}' found ${filteredElements.length} potential elements`
+            );
             break; // Use first successful generic strategy
           }
         }
@@ -450,11 +498,13 @@ export function extractUserMessageWithFallback(element: HTMLElement): string {
         decodeEntities: true,
         removeQuotes: true,
         cleanupHtml: true,
-        role: 'user'
+        role: 'user',
       });
 
       if (result.success && result.content) {
-        console.log(`User message extracted via primary selector using '${result.method}': ${result.content.length} chars`);
+        console.log(
+          `User message extracted via primary selector using '${result.method}': ${result.content.length} chars`
+        );
         return result.content;
       }
     }
@@ -471,11 +521,13 @@ export function extractUserMessageWithFallback(element: HTMLElement): string {
               decodeEntities: true,
               removeQuotes: true,
               cleanupHtml: true,
-              role: 'user'
+              role: 'user',
             });
 
             if (result.success && result.content) {
-              console.log(`User message extracted via fallback selector '${selector}' using '${result.method}': ${result.content.length} chars`);
+              console.log(
+                `User message extracted via fallback selector '${selector}' using '${result.method}': ${result.content.length} chars`
+              );
               return result.content;
             }
           }
@@ -490,19 +542,22 @@ export function extractUserMessageWithFallback(element: HTMLElement): string {
       decodeEntities: true,
       removeQuotes: true,
       cleanupHtml: true,
-      role: 'user'
+      role: 'user',
     });
 
     if (directResult.success && directResult.content) {
-      console.log(`User message extracted directly using '${directResult.method}': ${directResult.content.length} chars`);
+      console.log(
+        `User message extracted directly using '${directResult.method}': ${directResult.content.length} chars`
+      );
       return directResult.content;
     }
 
     throw new Error('All user message extraction methods failed');
-
   } catch (error) {
     console.error('Failed to extract user message with fallback:', error);
-    throw new Error(`User message extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `User message extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
   }
 }
 
@@ -517,7 +572,9 @@ export function extractAssistantMessageWithFallback(element: HTMLElement): strin
     try {
       const primaryResult = extractAssistantMessage(element);
       if (primaryResult && primaryResult.trim()) {
-        console.log(`Assistant message extracted via primary method: ${primaryResult.length} chars`);
+        console.log(
+          `Assistant message extracted via primary method: ${primaryResult.length} chars`
+        );
         return primaryResult;
       }
     } catch (primaryError) {
@@ -536,11 +593,13 @@ export function extractAssistantMessageWithFallback(element: HTMLElement): strin
               decodeEntities: true,
               preserveMarkdown: true,
               cleanupHtml: true,
-              role: 'assistant'
+              role: 'assistant',
             });
 
             if (result.success && result.content) {
-              console.log(`Assistant message extracted via fallback selector '${selector}' using '${result.method}': ${result.content.length} chars`);
+              console.log(
+                `Assistant message extracted via fallback selector '${selector}' using '${result.method}': ${result.content.length} chars`
+              );
               return result.content;
             }
           }
@@ -555,19 +614,22 @@ export function extractAssistantMessageWithFallback(element: HTMLElement): strin
       decodeEntities: true,
       preserveMarkdown: true,
       cleanupHtml: true,
-      role: 'assistant'
+      role: 'assistant',
     });
 
     if (directResult.success && directResult.content) {
-      console.log(`Assistant message extracted directly using '${directResult.method}': ${directResult.content.length} chars`);
+      console.log(
+        `Assistant message extracted directly using '${directResult.method}': ${directResult.content.length} chars`
+      );
       return directResult.content;
     }
 
     throw new Error('All assistant message extraction methods failed');
-
   } catch (error) {
     console.error('Failed to extract assistant message with fallback:', error);
-    throw new Error(`Assistant message extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `Assistant message extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
   }
 }
 
@@ -587,31 +649,24 @@ export function extractUserMessage(element: HTMLElement): string {
     const duration = ConversationPerformanceMonitor.end('extract_user_message');
 
     // Log successful extraction with performance metrics
-    DOMParsingLogger.logContentExtraction(
-      'user',
-      true,
-      'enhanced_extraction',
-      result.length,
-      []
+    DOMParsingLogger.logContentExtraction('user', true, 'enhanced_extraction', result.length, []);
+
+    console.log(
+      `User message extracted successfully: ${result.length} chars in ${duration.toFixed(2)}ms`
     );
-
-    console.log(`User message extracted successfully: ${result.length} chars in ${duration.toFixed(2)}ms`);
     return result;
-
   } catch (error) {
     ConversationPerformanceMonitor.end('extract_user_message');
 
     // Log failed extraction
-    DOMParsingLogger.logContentExtraction(
-      'user',
-      false,
-      'enhanced_extraction',
-      0,
-      [error instanceof Error ? error.message : 'Unknown error']
-    );
+    DOMParsingLogger.logContentExtraction('user', false, 'enhanced_extraction', 0, [
+      error instanceof Error ? error.message : 'Unknown error',
+    ]);
 
     console.error('Failed to extract user message:', error);
-    throw new Error(`User message extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `User message extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
   }
 }
 
@@ -638,7 +693,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
         method: 'primary_selector',
         selector: SELECTORS.userContent,
         success: false,
-        error: 'Primary selector element not found'
+        error: 'Primary selector element not found',
       });
     } else {
       // Early validation: Check for empty content immediately
@@ -651,7 +706,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
         decodeEntities: true,
         removeQuotes: true,
         cleanupHtml: true,
-        role: 'user'
+        role: 'user',
       });
 
       extractionAttempts.push({
@@ -659,11 +714,13 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
         selector: SELECTORS.userContent,
         success: result.success,
         content: result.content,
-        ...(result.success ? {} : { error: 'No valid content extracted' })
+        ...(result.success ? {} : { error: 'No valid content extracted' }),
       });
 
       if (result.success && result.content) {
-        console.log(`User message extracted via primary selector using '${result.method}': ${result.content.length} chars`);
+        console.log(
+          `User message extracted via primary selector using '${result.method}': ${result.content.length} chars`
+        );
         return result.content;
       }
     }
@@ -677,7 +734,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
       method: 'primary_selector',
       selector: SELECTORS.userContent,
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error'
+      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 
@@ -694,7 +751,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
             selector: selector,
             strategy: strategy.name,
             success: false,
-            error: 'Selector element not found'
+            error: 'Selector element not found',
           });
           continue;
         }
@@ -707,7 +764,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
             selector: selector,
             strategy: strategy.name,
             success: false,
-            error: 'Element content is empty'
+            error: 'Element content is empty',
           });
           continue;
         }
@@ -716,7 +773,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
           decodeEntities: true,
           removeQuotes: true,
           cleanupHtml: true,
-          role: 'user'
+          role: 'user',
         });
 
         extractionAttempts.push({
@@ -725,11 +782,13 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
           strategy: strategy.name,
           success: result.success,
           content: result.content,
-          ...(result.success ? {} : { error: 'No valid content extracted' })
+          ...(result.success ? {} : { error: 'No valid content extracted' }),
         });
 
         if (result.success && result.content) {
-          console.log(`User message extracted via strategy '${strategy.name}' selector '${selector}' using '${result.method}': ${result.content.length} chars`);
+          console.log(
+            `User message extracted via strategy '${strategy.name}' selector '${selector}' using '${result.method}': ${result.content.length} chars`
+          );
           return result.content;
         }
       } catch (error) {
@@ -738,7 +797,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
           selector: selector,
           strategy: strategy.name,
           success: false,
-          error: error instanceof Error ? error.message : 'Unknown error'
+          error: error instanceof Error ? error.message : 'Unknown error',
         });
       }
     }
@@ -752,25 +811,27 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
       extractionAttempts.push({
         method: 'direct_extraction',
         success: false,
-        error: 'Element content is empty'
+        error: 'Element content is empty',
       });
     } else {
       const directResult = extractTextContent(element, {
         decodeEntities: true,
         removeQuotes: true,
         cleanupHtml: true,
-        role: 'user'
+        role: 'user',
       });
 
       extractionAttempts.push({
         method: 'direct_extraction',
         success: directResult.success,
         content: directResult.content,
-        ...(directResult.success ? {} : { error: 'No valid content extracted' })
+        ...(directResult.success ? {} : { error: 'No valid content extracted' }),
       });
 
       if (directResult.success && directResult.content) {
-        console.log(`User message extracted directly using '${directResult.method}': ${directResult.content.length} chars`);
+        console.log(
+          `User message extracted directly using '${directResult.method}': ${directResult.content.length} chars`
+        );
         return directResult.content;
       }
     }
@@ -778,7 +839,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
     extractionAttempts.push({
       method: 'direct_extraction',
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error'
+      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 
@@ -789,7 +850,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
       extractionAttempts.push({
         method: 'legacy_extraction',
         success: true,
-        content: legacyContent
+        content: legacyContent,
       });
 
       console.log(`User message extracted via legacy method: ${legacyContent.length} chars`);
@@ -798,35 +859,42 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
       extractionAttempts.push({
         method: 'legacy_extraction',
         success: false,
-        error: 'Legacy method returned empty content'
+        error: 'Legacy method returned empty content',
       });
     }
   } catch (error) {
     extractionAttempts.push({
       method: 'legacy_extraction',
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error'
+      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 
   // All extraction methods failed - provide detailed error information
   const errorDetails = {
     totalAttempts: extractionAttempts.length,
-    attemptsByMethod: extractionAttempts.reduce((acc, attempt) => {
-      acc[attempt.method] = (acc[attempt.method] || 0) + 1;
-      return acc;
-    }, {} as Record<string, number>),
-    failureReasons: extractionAttempts.map(attempt => ({
-      method: attempt.method,
-      selector: attempt.selector,
-      strategy: attempt.strategy,
-      error: attempt.error
-    })).filter(attempt => attempt.error)
+    attemptsByMethod: extractionAttempts.reduce(
+      (acc, attempt) => {
+        acc[attempt.method] = (acc[attempt.method] || 0) + 1;
+        return acc;
+      },
+      {} as Record<string, number>
+    ),
+    failureReasons: extractionAttempts
+      .map(attempt => ({
+        method: attempt.method,
+        selector: attempt.selector,
+        strategy: attempt.strategy,
+        error: attempt.error,
+      }))
+      .filter(attempt => attempt.error),
   };
 
   console.error('All user message extraction methods failed:', errorDetails);
 
-  throw new Error(`All user message extraction methods failed. Attempted ${extractionAttempts.length} methods: ${Object.keys(errorDetails.attemptsByMethod).join(', ')}`);
+  throw new Error(
+    `All user message extraction methods failed. Attempted ${extractionAttempts.length} methods: ${Object.keys(errorDetails.attemptsByMethod).join(', ')}`
+  );
 }
 
 /**
@@ -851,7 +919,7 @@ function extractUserMessageLegacy(element: HTMLElement): string {
   content = enhancedQuoteProcessing(content, {
     role: 'user',
     aggressiveRemoval: true,
-    preserveCodeQuotes: true
+    preserveCodeQuotes: true,
   });
 
   return content;
@@ -888,14 +956,16 @@ export function extractUserMessageWithDetailedFallback(element: HTMLElement): {
           decodeEntities: true,
           removeQuotes: true,
           cleanupHtml: true,
-          role: 'user'
+          role: 'user',
         });
 
-        return result.success ? {
-          content: result.content,
-          selector: SELECTORS.userContent
-        } : null;
-      }
+        return result.success
+          ? {
+              content: result.content,
+              selector: SELECTORS.userContent,
+            }
+          : null;
+      },
     },
     {
       name: 'strategy_fallback',
@@ -911,20 +981,20 @@ export function extractUserMessageWithDetailedFallback(element: HTMLElement): {
               decodeEntities: true,
               removeQuotes: true,
               cleanupHtml: true,
-              role: 'user'
+              role: 'user',
             });
 
             if (result.success && result.content) {
               return {
                 content: result.content,
                 selector: selector,
-                strategy: strategy.name
+                strategy: strategy.name,
               };
             }
           }
         }
         return null;
-      }
+      },
     },
     {
       name: 'direct_extraction',
@@ -933,14 +1003,16 @@ export function extractUserMessageWithDetailedFallback(element: HTMLElement): {
           decodeEntities: true,
           removeQuotes: true,
           cleanupHtml: true,
-          role: 'user'
+          role: 'user',
         });
 
-        return result.success ? {
-          content: result.content
-        } : null;
-      }
-    }
+        return result.success
+          ? {
+              content: result.content,
+            }
+          : null;
+      },
+    },
   ];
 
   for (const method of extractionMethods) {
@@ -957,8 +1029,8 @@ export function extractUserMessageWithDetailedFallback(element: HTMLElement): {
           performanceMetrics: {
             totalAttempts,
             successfulMethod: method.name,
-            extractionTime: endTime - startTime
-          }
+            extractionTime: endTime - startTime,
+          },
         };
       }
     } catch (error) {
@@ -993,23 +1065,22 @@ export function extractAssistantMessage(element: HTMLElement): string {
       []
     );
 
-    console.log(`Assistant message extracted successfully: ${result.length} chars in ${duration.toFixed(2)}ms`);
+    console.log(
+      `Assistant message extracted successfully: ${result.length} chars in ${duration.toFixed(2)}ms`
+    );
     return result;
-
   } catch (error) {
     ConversationPerformanceMonitor.end('extract_assistant_message');
 
     // Log failed extraction
-    DOMParsingLogger.logContentExtraction(
-      'assistant',
-      false,
-      'enhanced_extraction',
-      0,
-      [error instanceof Error ? error.message : 'Unknown error']
-    );
+    DOMParsingLogger.logContentExtraction('assistant', false, 'enhanced_extraction', 0, [
+      error instanceof Error ? error.message : 'Unknown error',
+    ]);
 
     console.error('Failed to extract assistant message:', error);
-    throw new Error(`Assistant message extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `Assistant message extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
   }
 }
 
@@ -1038,11 +1109,13 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
       selector: SELECTORS.markdownContainer,
       success: true,
       content: primaryResult.content,
-      paragraphCount: primaryResult.paragraphCount
+      paragraphCount: primaryResult.paragraphCount,
     });
 
     if (primaryResult.content && primaryResult.content.trim()) {
-      console.log(`Assistant message extracted via primary method: ${primaryResult.content.length} chars from ${primaryResult.paragraphCount} paragraphs`);
+      console.log(
+        `Assistant message extracted via primary method: ${primaryResult.content.length} chars from ${primaryResult.paragraphCount} paragraphs`
+      );
       return primaryResult.content;
     }
   } catch (error) {
@@ -1050,7 +1123,7 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
       method: 'primary_optimized',
       selector: SELECTORS.markdownContainer,
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error'
+      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 
@@ -1064,18 +1137,20 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
       ...(enhancedResult.content && { content: enhancedResult.content }),
       ...(enhancedResult.selector && { selector: enhancedResult.selector }),
       ...(enhancedResult.paragraphCount && { paragraphCount: enhancedResult.paragraphCount }),
-      ...(enhancedResult.success ? {} : { error: 'No valid markdown content found' })
+      ...(enhancedResult.success ? {} : { error: 'No valid markdown content found' }),
     });
 
     if (enhancedResult.success && enhancedResult.content) {
-      console.log(`Assistant message extracted via enhanced markdown detection using '${enhancedResult.selector}': ${enhancedResult.content.length} chars`);
+      console.log(
+        `Assistant message extracted via enhanced markdown detection using '${enhancedResult.selector}': ${enhancedResult.content.length} chars`
+      );
       return enhancedResult.content;
     }
   } catch (error) {
     extractionAttempts.push({
       method: 'enhanced_markdown',
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error'
+      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 
@@ -1091,7 +1166,7 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
             decodeEntities: true,
             preserveMarkdown: true,
             cleanupHtml: true,
-            role: 'assistant'
+            role: 'assistant',
           });
 
           extractionAttempts.push({
@@ -1100,11 +1175,13 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
             strategy: strategy.name,
             success: result.success,
             content: result.content,
-            ...(result.success ? {} : { error: 'No valid content extracted' })
+            ...(result.success ? {} : { error: 'No valid content extracted' }),
           });
 
           if (result.success && result.content) {
-            console.log(`Assistant message extracted via strategy '${strategy.name}' selector '${selector}' using '${result.method}': ${result.content.length} chars`);
+            console.log(
+              `Assistant message extracted via strategy '${strategy.name}' selector '${selector}' using '${result.method}': ${result.content.length} chars`
+            );
             return result.content;
           }
         } else {
@@ -1113,7 +1190,7 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
             selector: selector,
             strategy: strategy.name,
             success: false,
-            error: 'Selector element not found'
+            error: 'Selector element not found',
           });
         }
       } catch (error) {
@@ -1122,7 +1199,7 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
           selector: selector,
           strategy: strategy.name,
           success: false,
-          error: error instanceof Error ? error.message : 'Unknown error'
+          error: error instanceof Error ? error.message : 'Unknown error',
         });
       }
     }
@@ -1136,18 +1213,20 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
       method: 'complex_structure',
       success: complexResult.success,
       ...(complexResult.content && { content: complexResult.content }),
-      ...(complexResult.success ? {} : { error: 'No valid complex structure content found' })
+      ...(complexResult.success ? {} : { error: 'No valid complex structure content found' }),
     });
 
     if (complexResult.success && complexResult.content) {
-      console.log(`Assistant message extracted via complex structure analysis: ${complexResult.content.length} chars`);
+      console.log(
+        `Assistant message extracted via complex structure analysis: ${complexResult.content.length} chars`
+      );
       return complexResult.content;
     }
   } catch (error) {
     extractionAttempts.push({
       method: 'complex_structure',
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error'
+      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 
@@ -1157,46 +1236,55 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
       decodeEntities: true,
       preserveMarkdown: true,
       cleanupHtml: true,
-      role: 'assistant'
+      role: 'assistant',
     });
 
     extractionAttempts.push({
       method: 'direct_extraction',
       success: directResult.success,
       content: directResult.content,
-      ...(directResult.success ? {} : { error: 'No valid content extracted' })
+      ...(directResult.success ? {} : { error: 'No valid content extracted' }),
     });
 
     if (directResult.success && directResult.content) {
-      console.log(`Assistant message extracted directly using '${directResult.method}': ${directResult.content.length} chars`);
+      console.log(
+        `Assistant message extracted directly using '${directResult.method}': ${directResult.content.length} chars`
+      );
       return directResult.content;
     }
   } catch (error) {
     extractionAttempts.push({
       method: 'direct_extraction',
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error'
+      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 
   // All extraction methods failed - provide detailed error information
   const errorDetails = {
     totalAttempts: extractionAttempts.length,
-    attemptsByMethod: extractionAttempts.reduce((acc, attempt) => {
-      acc[attempt.method] = (acc[attempt.method] || 0) + 1;
-      return acc;
-    }, {} as Record<string, number>),
-    failureReasons: extractionAttempts.map(attempt => ({
-      method: attempt.method,
-      selector: attempt.selector,
-      strategy: attempt.strategy,
-      error: attempt.error
-    })).filter(attempt => attempt.error)
+    attemptsByMethod: extractionAttempts.reduce(
+      (acc, attempt) => {
+        acc[attempt.method] = (acc[attempt.method] || 0) + 1;
+        return acc;
+      },
+      {} as Record<string, number>
+    ),
+    failureReasons: extractionAttempts
+      .map(attempt => ({
+        method: attempt.method,
+        selector: attempt.selector,
+        strategy: attempt.strategy,
+        error: attempt.error,
+      }))
+      .filter(attempt => attempt.error),
   };
 
   console.error('All assistant message extraction methods failed:', errorDetails);
 
-  throw new Error(`All assistant message extraction methods failed. Attempted ${extractionAttempts.length} methods: ${Object.keys(errorDetails.attemptsByMethod).join(', ')}`);
+  throw new Error(
+    `All assistant message extraction methods failed. Attempted ${extractionAttempts.length} methods: ${Object.keys(errorDetails.attemptsByMethod).join(', ')}`
+  );
 }
 
 /**
@@ -1214,7 +1302,9 @@ function extractAssistantMessagePrimary(element: HTMLElement): {
   }
 
   // Find all content elements with data-start attribute (enhanced to include headings, tables, lists, semantic elements)
-  const allContentElements = markdownContainer.querySelectorAll('p[data-start], h1[data-start], h2[data-start], h3[data-start], h4[data-start], h5[data-start], h6[data-start], table[data-start], ul[data-start], ol[data-start], div[data-start], section[data-start], article[data-start], li[data-start]');
+  const allContentElements = markdownContainer.querySelectorAll(
+    'p[data-start], h1[data-start], h2[data-start], h3[data-start], h4[data-start], h5[data-start], h6[data-start], table[data-start], ul[data-start], ol[data-start], div[data-start], section[data-start], article[data-start], li[data-start]'
+  );
   const allContentElementsArray = Array.from(allContentElements);
 
   // Filter out elements that are children of other elements that are also being processed
@@ -1243,7 +1333,7 @@ function extractAssistantMessagePrimary(element: HTMLElement): {
 
   return {
     content: result.content,
-    paragraphCount: result.elementCount
+    paragraphCount: result.elementCount,
   };
 }
 
@@ -1259,19 +1349,22 @@ function extractAssistantMessageEnhancedMarkdown(element: HTMLElement): {
 } {
   // Enhanced markdown container selectors
   const markdownSelectors = [
-    '.markdown.prose',           // Primary
-    '.markdown',                 // Fallback 1
-    '.prose',                    // Fallback 2
-    '[class*="markdown"]',       // Fallback 3
-    '[class*="prose"]',          // Fallback 4
-    'div:has(.markdown)',        // Fallback 5 (if supported)
-    'div:has(.prose)'            // Fallback 6 (if supported)
+    '.markdown.prose', // Primary
+    '.markdown', // Fallback 1
+    '.prose', // Fallback 2
+    '[class*="markdown"]', // Fallback 3
+    '[class*="prose"]', // Fallback 4
+    'div:has(.markdown)', // Fallback 5 (if supported)
+    'div:has(.prose)', // Fallback 6 (if supported)
   ];
 
   for (const selector of markdownSelectors) {
     try {
       // Skip :has() selectors if not supported
-      if (selector.includes(':has(') && (typeof CSS === 'undefined' || !CSS.supports || !CSS.supports('selector(:has(div))'))) {
+      if (
+        selector.includes(':has(') &&
+        (typeof CSS === 'undefined' || !CSS.supports || !CSS.supports('selector(:has(div))'))
+      ) {
         continue;
       }
 
@@ -1280,13 +1373,13 @@ function extractAssistantMessageEnhancedMarkdown(element: HTMLElement): {
 
       // Try multiple content detection strategies including headings, tables, and semantic elements
       const contentStrategies = [
-        'p[data-start], h1[data-start], h2[data-start], h3[data-start], h4[data-start], h5[data-start], h6[data-start], table[data-start], ul[data-start], ol[data-start], div[data-start], section[data-start], article[data-start]',  // Primary: All elements with data-start
-        'p, h1, h2, h3, h4, h5, h6, table, ul, ol, section, article',  // Fallback 1: All content elements
-        'p[data-start]',           // Fallback 2: Original primary
-        'p',                       // Fallback 3: Original fallback 1
-        'div[data-start]',         // Fallback 4: Original fallback 2
-        'div p',                   // Fallback 5: Original fallback 3
-        '[data-start]'             // Fallback 6: Original fallback 4
+        'p[data-start], h1[data-start], h2[data-start], h3[data-start], h4[data-start], h5[data-start], h6[data-start], table[data-start], ul[data-start], ol[data-start], div[data-start], section[data-start], article[data-start]', // Primary: All elements with data-start
+        'p, h1, h2, h3, h4, h5, h6, table, ul, ol, section, article', // Fallback 1: All content elements
+        'p[data-start]', // Fallback 2: Original primary
+        'p', // Fallback 3: Original fallback 1
+        'div[data-start]', // Fallback 4: Original fallback 2
+        'div p', // Fallback 5: Original fallback 3
+        '[data-start]', // Fallback 6: Original fallback 4
       ];
 
       for (const contentSelector of contentStrategies) {
@@ -1299,7 +1392,7 @@ function extractAssistantMessageEnhancedMarkdown(element: HTMLElement): {
               success: true,
               content: result.content,
               selector: `${selector} > ${contentSelector}`,
-              paragraphCount: result.elementCount
+              paragraphCount: result.elementCount,
             };
           }
         }
@@ -1310,7 +1403,7 @@ function extractAssistantMessageEnhancedMarkdown(element: HTMLElement): {
         decodeEntities: true,
         preserveMarkdown: true,
         cleanupHtml: true,
-        role: 'assistant'
+        role: 'assistant',
       });
 
       if (directResult.success && directResult.content) {
@@ -1318,7 +1411,7 @@ function extractAssistantMessageEnhancedMarkdown(element: HTMLElement): {
           success: true,
           content: directResult.content,
           selector: selector,
-          paragraphCount: 1
+          paragraphCount: 1,
         };
       }
     } catch (error) {
@@ -1353,7 +1446,7 @@ function extractFromParagraphs(paragraphs: NodeListOf<Element>): {
     ['&quot;', '"'],
     ['&#39;', "'"],
     ['&#x27;', "'"],
-    ['&#x2F;', '/']
+    ['&#x2F;', '/'],
   ]);
 
   paragraphs.forEach((paragraph, index) => {
@@ -1385,14 +1478,14 @@ function extractFromParagraphs(paragraphs: NodeListOf<Element>): {
 
   return {
     content: validParts > 0 ? textParts.slice(0, validParts).join('\n\n') : '',
-    paragraphCount: validParts
+    paragraphCount: validParts,
   };
 }
 
 /**
  * Enhanced HTML table element to Markdown table format conversion
  * Requirements: 3.21, 3.22, 3.23, 3.24, 3.25
- * 
+ *
  * Enhanced for Task 3.8 with improved:
  * - Header detection (th elements, thead/tbody structure)
  * - Cell content processing with HTML element preservation
@@ -1424,7 +1517,8 @@ function convertTableToMarkdown(tableElement: Element): string {
       // Enhanced header row detection
       const isInThead = row.closest('thead') !== null;
       const containsThElements = row.querySelector('th') !== null;
-      const isHeaderRow = isInThead || containsThElements || (!hasExplicitHeaders && rowIndex === 0);
+      const isHeaderRow =
+        isInThead || containsThElements || (!hasExplicitHeaders && rowIndex === 0);
 
       // Process each cell with enhanced content handling
       cells.forEach(cell => {
@@ -1446,7 +1540,6 @@ function convertTableToMarkdown(tableElement: Element): string {
 
     // Generate final Markdown table with proper header handling
     return generateFinalMarkdownTable(tableRows, hasExplicitHeaders);
-
   } catch (error) {
     console.error('Enhanced table element conversion failed:', error);
     // Fallback to basic conversion
@@ -1490,7 +1583,6 @@ function processTableCellContentFromElement(cell: Element): string {
 
     // Step 6: Ensure non-empty cells
     return cellContent || ' '; // Use single space for empty cells
-
   } catch (error) {
     console.warn('Cell content processing failed, using fallback:', error);
     // Fallback to basic text content
@@ -1503,21 +1595,24 @@ function processTableCellContentFromElement(cell: Element): string {
  * Generate final Markdown table from processed rows
  * Requirements: 3.21, 3.22, 3.23 - Table structure generation
  */
-function generateFinalMarkdownTable(tableRows: Array<{ content: string; isHeader: boolean }>, hasExplicitHeaders: boolean): string {
+function generateFinalMarkdownTable(
+  tableRows: Array<{ content: string; isHeader: boolean }>,
+  hasExplicitHeaders: boolean
+): string {
   const result: string[] = [];
   let headerProcessed = false;
 
   for (let i = 0; i < tableRows.length; i++) {
     const row = tableRows[i];
     if (!row) continue; // Skip undefined rows
-    
+
     result.push(row.content);
 
     // Add separator row after header
-    const shouldAddSeparator = !headerProcessed && (
-      i === 0 || // Always add separator after first row
-      (hasExplicitHeaders && row.isHeader) // Or after explicit header rows
-    );
+    const shouldAddSeparator =
+      !headerProcessed &&
+      (i === 0 || // Always add separator after first row
+        (hasExplicitHeaders && row.isHeader)); // Or after explicit header rows
 
     if (shouldAddSeparator) {
       // Extract column count from the row
@@ -1539,7 +1634,7 @@ function generateFinalMarkdownTable(tableRows: Array<{ content: string; isHeader
 function fallbackElementTableConversion(tableElement: Element): string {
   try {
     console.warn('Using fallback DOM element table conversion');
-    
+
     const rows = tableElement.querySelectorAll('tr');
     const tableRows: string[] = [];
 
@@ -1558,7 +1653,7 @@ function fallbackElementTableConversion(tableElement: Element): string {
 
       if (cellTexts.length > 0) {
         tableRows.push(`| ${cellTexts.join(' | ')} |`);
-        
+
         // Add separator after first row
         if (rowIndex === 0) {
           const separators = cellTexts.map(() => '---');
@@ -1568,7 +1663,6 @@ function fallbackElementTableConversion(tableElement: Element): string {
     });
 
     return tableRows.join('\n');
-
   } catch (fallbackError) {
     console.error('Fallback DOM element table conversion failed:', fallbackError);
     return ''; // Return empty string as last resort
@@ -1608,7 +1702,7 @@ function extractFromContentElements(elements: NodeListOf<Element> | Element[]): 
           text = htmlToMarkdown(elementHtml, {
             preserveCodeBlocks: true,
             useExistingBacktickHandling: true,
-            enableTableConversion: true
+            enableTableConversion: true,
           });
 
           // If markdown conversion produces empty result, fallback to legacy method
@@ -1618,10 +1712,12 @@ function extractFromContentElements(elements: NodeListOf<Element> | Element[]): 
 
           // Clean up any extra whitespace from markdown conversion
           text = text.trim();
-
         } catch (markdownError) {
-          console.warn(`Markdown conversion failed for element ${index}, using fallback:`, markdownError);
-          
+          console.warn(
+            `Markdown conversion failed for element ${index}, using fallback:`,
+            markdownError
+          );
+
           // Fallback to legacy processing for compatibility
           if (['ul', 'ol'].includes(tagName)) {
             // For lists, extract list items with proper formatting
@@ -1643,7 +1739,7 @@ function extractFromContentElements(elements: NodeListOf<Element> | Element[]): 
                 ['&quot;', '"'],
                 ['&#39;', "'"],
                 ['&#x27;', "'"],
-                ['&#x2F;', '/']
+                ['&#x2F;', '/'],
               ]);
 
               for (const [entity, replacement] of entityMap) {
@@ -1673,7 +1769,7 @@ function extractFromContentElements(elements: NodeListOf<Element> | Element[]): 
               ['&quot;', '"'],
               ['&#39;', "'"],
               ['&#x27;', "'"],
-              ['&#x2F;', '/']
+              ['&#x2F;', '/'],
             ]);
 
             for (const [entity, replacement] of entityMap) {
@@ -1701,7 +1797,7 @@ function extractFromContentElements(elements: NodeListOf<Element> | Element[]): 
 
   return {
     content: validParts > 0 ? textParts.slice(0, validParts).join('\n\n') : '',
-    elementCount: validParts
+    elementCount: validParts,
   };
 }
 
@@ -1730,7 +1826,7 @@ function extractAssistantMessageComplexStructure(element: HTMLElement): {
     // Fallback to any text-containing elements
     'div:not(:empty)',
     'span:not(:empty)',
-    'p:not(:empty)'
+    'p:not(:empty)',
   ];
 
   for (const selector of complexSelectors) {
@@ -1749,7 +1845,7 @@ function extractAssistantMessageComplexStructure(element: HTMLElement): {
         if (result.content && result.content.trim()) {
           return {
             success: true,
-            content: result.content
+            content: result.content,
           };
         }
       }
@@ -1787,7 +1883,12 @@ export function extractMessageRole(element: HTMLElement): 'user' | 'assistant' |
       return 'user';
     }
     // Assistant patterns
-    if (testId.includes('bot') || testId.includes('assistant') || testId.includes('ai') || testId.includes('response')) {
+    if (
+      testId.includes('bot') ||
+      testId.includes('assistant') ||
+      testId.includes('ai') ||
+      testId.includes('response')
+    ) {
       return 'assistant';
     }
   }
@@ -1796,17 +1897,28 @@ export function extractMessageRole(element: HTMLElement): 'user' | 'assistant' |
   const className = element.className.toLowerCase();
 
   // User class patterns
-  if (className.includes('user') || className.includes('human') ||
-    className.includes('input-message') || className.includes('user-message') ||
-    className.includes('from-user') || className.includes('message-user')) {
+  if (
+    className.includes('user') ||
+    className.includes('human') ||
+    className.includes('input-message') ||
+    className.includes('user-message') ||
+    className.includes('from-user') ||
+    className.includes('message-user')
+  ) {
     return 'user';
   }
 
   // Assistant class patterns
-  if (className.includes('assistant') || className.includes('bot') ||
-    className.includes('ai') || className.includes('response') ||
-    className.includes('assistant-message') || className.includes('bot-message') ||
-    className.includes('from-assistant') || className.includes('message-assistant')) {
+  if (
+    className.includes('assistant') ||
+    className.includes('bot') ||
+    className.includes('ai') ||
+    className.includes('response') ||
+    className.includes('assistant-message') ||
+    className.includes('bot-message') ||
+    className.includes('from-assistant') ||
+    className.includes('message-assistant')
+  ) {
     return 'assistant';
   }
 
@@ -1855,7 +1967,7 @@ export function detectRoleHeuristically(element: HTMLElement): 'user' | 'assista
     '.user-input',
     '.input-text',
     'textarea',
-    '.message-input'
+    '.message-input',
   ];
 
   for (const selector of userContentSelectors) {
@@ -1871,7 +1983,7 @@ export function detectRoleHeuristically(element: HTMLElement): 'user' | 'assista
     '.response-content',
     '.ai-response',
     '.bot-response',
-    '.assistant-content'
+    '.assistant-content',
   ];
 
   for (const selector of assistantContentSelectors) {
@@ -1890,15 +2002,23 @@ export function detectRoleHeuristically(element: HTMLElement): 'user' | 'assista
   const flexClasses = element.className.toLowerCase();
 
   // User layout patterns (typically right-aligned or end-aligned)
-  if (flexClasses.includes('items-end') || flexClasses.includes('text-right') ||
-    flexClasses.includes('justify-end') || flexClasses.includes('ml-auto') ||
-    flexClasses.includes('flex-row-reverse')) {
+  if (
+    flexClasses.includes('items-end') ||
+    flexClasses.includes('text-right') ||
+    flexClasses.includes('justify-end') ||
+    flexClasses.includes('ml-auto') ||
+    flexClasses.includes('flex-row-reverse')
+  ) {
     return 'user';
   }
 
   // Assistant layout patterns (typically left-aligned or start-aligned)
-  if (flexClasses.includes('items-start') || flexClasses.includes('text-left') ||
-    flexClasses.includes('justify-start') || flexClasses.includes('mr-auto')) {
+  if (
+    flexClasses.includes('items-start') ||
+    flexClasses.includes('text-left') ||
+    flexClasses.includes('justify-start') ||
+    flexClasses.includes('mr-auto')
+  ) {
     return 'assistant';
   }
 
@@ -1913,12 +2033,14 @@ export function detectRoleHeuristically(element: HTMLElement): 'user' | 'assista
   // Very short messages are more likely to be user inputs
   if (textContent.length >= 5 && textContent.length < 50 && !hasCodeBlocks) {
     // Check if it looks like a simple question or command
-    if (textContent.endsWith('?') ||
+    if (
+      textContent.endsWith('?') ||
       textContent.toLowerCase().startsWith('what') ||
       textContent.toLowerCase().startsWith('how') ||
       textContent.toLowerCase().startsWith('why') ||
       textContent.toLowerCase().startsWith('can you') ||
-      textContent.toLowerCase().startsWith('please')) {
+      textContent.toLowerCase().startsWith('please')
+    ) {
       return 'user';
     }
   }
@@ -1932,18 +2054,24 @@ export function detectRoleHeuristically(element: HTMLElement): 'user' | 'assista
   }
 
   // HTML structure analysis
-  const hasStructuredContent = element.querySelector('ul, ol, h1, h2, h3, h4, h5, h6, blockquote, table');
+  const hasStructuredContent = element.querySelector(
+    'ul, ol, h1, h2, h3, h4, h5, h6, blockquote, table'
+  );
   if (hasStructuredContent) {
     return 'assistant';
   }
 
   // Avatar or icon detection
-  const hasUserAvatar = element.querySelector('.user-avatar, .human-avatar, [alt*="user"], [alt*="human"]');
+  const hasUserAvatar = element.querySelector(
+    '.user-avatar, .human-avatar, [alt*="user"], [alt*="human"]'
+  );
   if (hasUserAvatar) {
     return 'user';
   }
 
-  const hasAssistantAvatar = element.querySelector('.bot-avatar, .ai-avatar, .assistant-avatar, [alt*="bot"], [alt*="ai"], [alt*="assistant"]');
+  const hasAssistantAvatar = element.querySelector(
+    '.bot-avatar, .ai-avatar, .assistant-avatar, [alt*="bot"], [alt*="ai"], [alt*="assistant"]'
+  );
   if (hasAssistantAvatar) {
     return 'assistant';
   }
@@ -1954,7 +2082,11 @@ export function detectRoleHeuristically(element: HTMLElement): 'user' | 'assista
 
   // Different background colors often indicate different message types
   // This is a weak heuristic but can be useful as a last resort
-  if (backgroundColor && backgroundColor !== 'rgba(0, 0, 0, 0)' && backgroundColor !== 'transparent') {
+  if (
+    backgroundColor &&
+    backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+    backgroundColor !== 'transparent'
+  ) {
     // If element has a distinct background, try to determine role based on position
     const rect = element.getBoundingClientRect();
     const viewportWidth = window.innerWidth;
@@ -2002,7 +2134,11 @@ export function extractRoleFromParent(element: HTMLElement): 'user' | 'assistant
       if (parentMessageId.includes('user') || parentMessageId.includes('human')) {
         return 'user';
       }
-      if (parentMessageId.includes('assistant') || parentMessageId.includes('bot') || parentMessageId.includes('ai')) {
+      if (
+        parentMessageId.includes('assistant') ||
+        parentMessageId.includes('bot') ||
+        parentMessageId.includes('ai')
+      ) {
         return 'assistant';
       }
     }
@@ -2011,12 +2147,20 @@ export function extractRoleFromParent(element: HTMLElement): 'user' | 'assistant
     const parentTestId = parent.getAttribute('data-testid');
     if (parentTestId) {
       // User patterns
-      if (parentTestId.includes('user') || parentTestId.includes('human') || parentTestId.includes('input')) {
+      if (
+        parentTestId.includes('user') ||
+        parentTestId.includes('human') ||
+        parentTestId.includes('input')
+      ) {
         return 'user';
       }
       // Assistant patterns
-      if (parentTestId.includes('bot') || parentTestId.includes('assistant') ||
-        parentTestId.includes('ai') || parentTestId.includes('response')) {
+      if (
+        parentTestId.includes('bot') ||
+        parentTestId.includes('assistant') ||
+        parentTestId.includes('ai') ||
+        parentTestId.includes('response')
+      ) {
         return 'assistant';
       }
     }
@@ -2025,19 +2169,32 @@ export function extractRoleFromParent(element: HTMLElement): 'user' | 'assistant
     const parentClassName = parent.className.toLowerCase();
 
     // User class patterns
-    if (parentClassName.includes('user-message') || parentClassName.includes('user-content') ||
-      parentClassName.includes('human-message') || parentClassName.includes('input-message') ||
-      parentClassName.includes('from-user') || parentClassName.includes('message-user') ||
-      parentClassName.includes('user-bubble') || parentClassName.includes('user-chat')) {
+    if (
+      parentClassName.includes('user-message') ||
+      parentClassName.includes('user-content') ||
+      parentClassName.includes('human-message') ||
+      parentClassName.includes('input-message') ||
+      parentClassName.includes('from-user') ||
+      parentClassName.includes('message-user') ||
+      parentClassName.includes('user-bubble') ||
+      parentClassName.includes('user-chat')
+    ) {
       return 'user';
     }
 
     // Assistant class patterns
-    if (parentClassName.includes('assistant-message') || parentClassName.includes('bot-message') ||
-      parentClassName.includes('ai-message') || parentClassName.includes('response-message') ||
-      parentClassName.includes('from-assistant') || parentClassName.includes('message-assistant') ||
-      parentClassName.includes('bot-bubble') || parentClassName.includes('ai-chat') ||
-      parentClassName.includes('assistant-content') || parentClassName.includes('bot-content')) {
+    if (
+      parentClassName.includes('assistant-message') ||
+      parentClassName.includes('bot-message') ||
+      parentClassName.includes('ai-message') ||
+      parentClassName.includes('response-message') ||
+      parentClassName.includes('from-assistant') ||
+      parentClassName.includes('message-assistant') ||
+      parentClassName.includes('bot-bubble') ||
+      parentClassName.includes('ai-chat') ||
+      parentClassName.includes('assistant-content') ||
+      parentClassName.includes('bot-content')
+    ) {
       return 'assistant';
     }
 
@@ -2046,7 +2203,8 @@ export function extractRoleFromParent(element: HTMLElement): 'user' | 'assistant
       // Look for nested role indicators
       const nestedRole = parent.querySelector('[data-message-author-role], [data-role], [role]');
       if (nestedRole) {
-        const nestedRoleValue = nestedRole.getAttribute('data-message-author-role') ||
+        const nestedRoleValue =
+          nestedRole.getAttribute('data-message-author-role') ||
           nestedRole.getAttribute('data-role') ||
           nestedRole.getAttribute('role');
         if (nestedRoleValue === 'user' || nestedRoleValue === 'assistant') {
@@ -2056,13 +2214,21 @@ export function extractRoleFromParent(element: HTMLElement): 'user' | 'assistant
     }
 
     // Strategy 7: Layout-based inheritance
-    if (parentClassName.includes('items-end') || parentClassName.includes('justify-end') ||
-      parentClassName.includes('text-right') || parentClassName.includes('ml-auto')) {
+    if (
+      parentClassName.includes('items-end') ||
+      parentClassName.includes('justify-end') ||
+      parentClassName.includes('text-right') ||
+      parentClassName.includes('ml-auto')
+    ) {
       return 'user';
     }
 
-    if (parentClassName.includes('items-start') || parentClassName.includes('justify-start') ||
-      parentClassName.includes('text-left') || parentClassName.includes('mr-auto')) {
+    if (
+      parentClassName.includes('items-start') ||
+      parentClassName.includes('justify-start') ||
+      parentClassName.includes('text-left') ||
+      parentClassName.includes('mr-auto')
+    ) {
       return 'assistant';
     }
 
@@ -2099,7 +2265,10 @@ export function extractRoleFromSiblings(element: HTMLElement): 'user' | 'assista
     const prevSibling = siblings[elementIndex - 1];
     if (prevSibling instanceof HTMLElement) {
       // Avoid infinite recursion by using direct attribute check
-      const prevRole = prevSibling.getAttribute('data-message-author-role') as 'user' | 'assistant' | null;
+      const prevRole = prevSibling.getAttribute('data-message-author-role') as
+        | 'user'
+        | 'assistant'
+        | null;
       if (prevRole === 'user' || prevRole === 'assistant') {
         // Assume alternating pattern: if previous was user, this might be assistant
         return prevRole === 'user' ? 'assistant' : 'user';
@@ -2112,7 +2281,10 @@ export function extractRoleFromSiblings(element: HTMLElement): 'user' | 'assista
     const nextSibling = siblings[elementIndex + 1];
     if (nextSibling instanceof HTMLElement) {
       // Avoid infinite recursion by using direct attribute check
-      const nextRole = nextSibling.getAttribute('data-message-author-role') as 'user' | 'assistant' | null;
+      const nextRole = nextSibling.getAttribute('data-message-author-role') as
+        | 'user'
+        | 'assistant'
+        | null;
       if (nextRole === 'user' || nextRole === 'assistant') {
         // Assume alternating pattern: if next is assistant, this might be user
         return nextRole === 'assistant' ? 'user' : 'assistant';
@@ -2126,11 +2298,18 @@ export function extractRoleFromSiblings(element: HTMLElement): 'user' | 'assista
     if (elementIndex >= offset) {
       const distantPrevSibling = siblings[elementIndex - offset];
       if (distantPrevSibling instanceof HTMLElement) {
-        const distantPrevRole = distantPrevSibling.getAttribute('data-message-author-role') as 'user' | 'assistant' | null;
+        const distantPrevRole = distantPrevSibling.getAttribute('data-message-author-role') as
+          | 'user'
+          | 'assistant'
+          | null;
         if (distantPrevRole === 'user' || distantPrevRole === 'assistant') {
           // If we found a role 2-3 positions back, assume alternating pattern
           const stepsBack = offset;
-          return stepsBack % 2 === 0 ? distantPrevRole : (distantPrevRole === 'user' ? 'assistant' : 'user');
+          return stepsBack % 2 === 0
+            ? distantPrevRole
+            : distantPrevRole === 'user'
+              ? 'assistant'
+              : 'user';
         }
       }
     }
@@ -2139,11 +2318,18 @@ export function extractRoleFromSiblings(element: HTMLElement): 'user' | 'assista
     if (elementIndex + offset < siblings.length) {
       const distantNextSibling = siblings[elementIndex + offset];
       if (distantNextSibling instanceof HTMLElement) {
-        const distantNextRole = distantNextSibling.getAttribute('data-message-author-role') as 'user' | 'assistant' | null;
+        const distantNextRole = distantNextSibling.getAttribute('data-message-author-role') as
+          | 'user'
+          | 'assistant'
+          | null;
         if (distantNextRole === 'user' || distantNextRole === 'assistant') {
           // If we found a role 2-3 positions ahead, assume alternating pattern
           const stepsAhead = offset;
-          return stepsAhead % 2 === 0 ? distantNextRole : (distantNextRole === 'user' ? 'assistant' : 'user');
+          return stepsAhead % 2 === 0
+            ? distantNextRole
+            : distantNextRole === 'user'
+              ? 'assistant'
+              : 'user';
         }
       }
     }
@@ -2317,7 +2503,7 @@ export function extractMessageRoleWithFallback(element: HTMLElement): {
     return {
       role: dataRole,
       method: 'data-attribute',
-      confidence: 1.0
+      confidence: 1.0,
     };
   }
 
@@ -2328,14 +2514,14 @@ export function extractMessageRoleWithFallback(element: HTMLElement): {
       return {
         role: 'user',
         method: 'testid',
-        confidence: 0.9
+        confidence: 0.9,
       };
     }
     if (testId.includes('bot') || testId.includes('assistant')) {
       return {
         role: 'assistant',
         method: 'testid',
-        confidence: 0.9
+        confidence: 0.9,
       };
     }
   }
@@ -2346,14 +2532,14 @@ export function extractMessageRoleWithFallback(element: HTMLElement): {
     return {
       role: 'user',
       method: 'class-name',
-      confidence: 0.7
+      confidence: 0.7,
     };
   }
   if (className.includes('assistant') || className.includes('bot')) {
     return {
       role: 'assistant',
       method: 'class-name',
-      confidence: 0.7
+      confidence: 0.7,
     };
   }
 
@@ -2363,14 +2549,14 @@ export function extractMessageRoleWithFallback(element: HTMLElement): {
     return {
       role: heuristicRole,
       method: 'heuristic',
-      confidence: 0.5
+      confidence: 0.5,
     };
   }
 
   return {
     role: null,
     method: 'none',
-    confidence: 0.0
+    confidence: 0.0,
   };
 }
 
@@ -2387,17 +2573,20 @@ export function extractMessageId(element: HTMLElement): string | null {
  * Integrates with existing determineBacktickCount and findMaxConsecutiveBackticks functions
  * Maintains existing code block protection functionality
  * Requirements: 3.1-3.6, 3.19, 3.20, 3.21-3.25
- * 
+ *
  * @param html - HTML string to convert to Markdown
  * @param options - Conversion options
  * @returns Converted Markdown string
  */
-export function htmlToMarkdown(html: string, options: {
-  preserveCodeBlocks?: boolean;
-  useExistingBacktickHandling?: boolean;
-  enableTableConversion?: boolean;
-  chatgptContext?: boolean;
-} = {}): string {
+export function htmlToMarkdown(
+  html: string,
+  options: {
+    preserveCodeBlocks?: boolean;
+    useExistingBacktickHandling?: boolean;
+    enableTableConversion?: boolean;
+    chatgptContext?: boolean;
+  } = {}
+): string {
   // Input validation and error handling
   if (!html || typeof html !== 'string') {
     return '';
@@ -2425,8 +2614,8 @@ export function htmlToMarkdown(html: string, options: {
     // Step 2: Apply non-list conversion rules first (so list content gets converted)
     const sortedRules = [...MARKDOWN_CONVERSION_RULES].sort((a, b) => a.priority - b.priority);
     // Filter out list rules since we'll handle them separately
-    const nonListRules = sortedRules.filter(rule => 
-      rule.name !== 'ordered_list' && rule.name !== 'unordered_list'
+    const nonListRules = sortedRules.filter(
+      rule => rule.name !== 'ordered_list' && rule.name !== 'unordered_list'
     );
 
     for (const rule of nonListRules) {
@@ -2449,7 +2638,13 @@ export function htmlToMarkdown(html: string, options: {
     // First decode common entities
     markdown = markdown.replace(/&(amp|lt|gt|quot|#39|#x27|#x2F);/gi, (match, entity) => {
       const entityMap: Record<string, string> = {
-        'amp': '&', 'lt': '<', 'gt': '>', 'quot': '"', '#39': "'", '#x27': "'", '#x2F': '/'
+        amp: '&',
+        lt: '<',
+        gt: '>',
+        quot: '"',
+        '#39': "'",
+        '#x27': "'",
+        '#x2F': '/',
       };
       return entityMap[entity] || match;
     });
@@ -2471,12 +2666,12 @@ export function htmlToMarkdown(html: string, options: {
     markdown = markdown.trim();
 
     // Step 6: Final cleanup and normalization
-    markdown = finalizeMarkdownConversion(markdown, 
+    markdown = finalizeMarkdownConversion(
+      markdown,
       options.chatgptContext !== undefined ? { chatgptContext: options.chatgptContext } : {}
     );
 
     return markdown;
-
   } catch (error) {
     console.error('HTML to Markdown conversion failed:', error);
 
@@ -2494,11 +2689,14 @@ export function htmlToMarkdown(html: string, options: {
  * Enhanced quote processing with comprehensive analysis
  * Requirements: 2.4
  */
-export function enhancedQuoteProcessing(text: string, options: {
-  role?: 'user' | 'assistant';
-  aggressiveRemoval?: boolean;
-  preserveCodeQuotes?: boolean;
-} = {}): string {
+export function enhancedQuoteProcessing(
+  text: string,
+  options: {
+    role?: 'user' | 'assistant';
+    aggressiveRemoval?: boolean;
+    preserveCodeQuotes?: boolean;
+  } = {}
+): string {
   if (!text || typeof text !== 'string') {
     return '';
   }
@@ -2514,13 +2712,14 @@ export function enhancedQuoteProcessing(text: string, options: {
   // Step 3: Apply role-specific processing
   processed = processQuotes(processed, {
     ...(options.role && { role: options.role }),
-    removeUnnecessaryQuotes: options.aggressiveRemoval ?? (options.role === 'user'),
+    removeUnnecessaryQuotes: options.aggressiveRemoval ?? options.role === 'user',
     preserveInlineQuotes: true,
-    normalizeQuoteTypes: false // Already done
+    normalizeQuoteTypes: false, // Already done
   });
 
   // Step 4: Preserve code quotes if requested
-  if (options.preserveCodeQuotes !== false) { // Default to true
+  if (options.preserveCodeQuotes !== false) {
+    // Default to true
     processed = preserveCodeQuotes(processed, quoteAnalysis);
   }
 
@@ -2554,11 +2753,12 @@ export function parseConversation(): ConversationMessage[] {
 
     console.log(`Using selector strategy: ${selectorResult.strategy}`);
     return parseConversationWithElements(selectorResult.elements, selectorResult.strategy);
-
   } catch (error) {
     ConversationPerformanceMonitor.end('parse_conversation');
     console.error('Failed to parse conversation:', error);
-    throw new Error(`DOM parsing failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `DOM parsing failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
   }
 }
 
@@ -2582,7 +2782,9 @@ export function parseConversationWithElements(
     const BATCH_SIZE = Math.min(optimalBatchSize, 50); // Maintain existing BATCH_SIZE=50 limit
     const totalElements = messageElements.length;
 
-    console.log(`Processing ${totalElements} elements with batch size ${BATCH_SIZE} using strategy: ${strategy}`);
+    console.log(
+      `Processing ${totalElements} elements with batch size ${BATCH_SIZE} using strategy: ${strategy}`
+    );
 
     for (let batchStart = 0; batchStart < totalElements; batchStart += BATCH_SIZE) {
       const batchEnd = Math.min(batchStart + BATCH_SIZE, totalElements);
@@ -2590,7 +2792,8 @@ export function parseConversationWithElements(
       // Memory management: check usage before processing large batches
       if (batchStart > 0 && batchStart % (BATCH_SIZE * 4) === 0) {
         const memoryUsage = ConversationMemoryManager.getApproximateMemoryUsage();
-        if (memoryUsage > 40) { // Threshold slightly below 50MB limit
+        if (memoryUsage > 40) {
+          // Threshold slightly below 50MB limit
           console.log(`Memory usage: ${memoryUsage.toFixed(2)}MB, triggering cleanup`);
           ConversationMemoryManager.cleanup();
         }
@@ -2630,9 +2833,13 @@ export function parseConversationWithElements(
               } else {
                 content = extractAssistantMessage(element);
               }
-              console.warn(`Enhanced extraction failed, used legacy method for ${role} message ${i}`);
+              console.warn(
+                `Enhanced extraction failed, used legacy method for ${role} message ${i}`
+              );
             } catch (legacyError) {
-              errors.push(`Failed to extract content from ${role} message ${i}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+              errors.push(
+                `Failed to extract content from ${role} message ${i}: ${error instanceof Error ? error.message : 'Unknown error'}`
+              );
               continue;
             }
           }
@@ -2646,17 +2853,19 @@ export function parseConversationWithElements(
           // Create message object and store at correct index
           messages[validMessageCount] = {
             role,
-            content: content.trim()
+            content: content.trim(),
             // Note: timestamp is optional and not available from DOM structure
           };
 
           validMessageCount++;
         } catch (error) {
-          errors.push(`Error processing message ${i}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+          errors.push(
+            `Error processing message ${i}: ${error instanceof Error ? error.message : 'Unknown error'}`
+          );
         }
       }
 
-      // Note: Yielding control would require async function, 
+      // Note: Yielding control would require async function,
       // but DOM parsing should be synchronous for Chrome extension compatibility
       // For very large conversations, we rely on batch processing instead
     }
@@ -2666,15 +2875,22 @@ export function parseConversationWithElements(
 
     // Log parsing results with strategy information
     if (errors.length > 0) {
-      console.warn(`DOM parsing encountered ${errors.length} errors using strategy '${strategy}':`, errors.slice(0, 5)); // Log first 5 errors
+      console.warn(
+        `DOM parsing encountered ${errors.length} errors using strategy '${strategy}':`,
+        errors.slice(0, 5)
+      ); // Log first 5 errors
     }
 
     if (finalMessages.length === 0) {
-      throw new Error(`No valid conversation messages could be extracted using strategy '${strategy}'`);
+      throw new Error(
+        `No valid conversation messages could be extracted using strategy '${strategy}'`
+      );
     }
 
     const duration = ConversationPerformanceMonitor.end('parse_conversation');
-    console.log(`Successfully parsed ${finalMessages.length} messages using strategy '${strategy}' (${errors.length} errors, ${duration.toFixed(2)}ms)`);
+    console.log(
+      `Successfully parsed ${finalMessages.length} messages using strategy '${strategy}' (${errors.length} errors, ${duration.toFixed(2)}ms)`
+    );
 
     // Log parsing session summary with DOMParsingLogger
     // Requirements: 1.5, 1.6
@@ -2687,10 +2903,11 @@ export function parseConversationWithElements(
     );
 
     return finalMessages;
-
   } catch (error) {
     console.error('Failed to parse conversation with elements:', error);
-    throw new Error(`DOM parsing with elements failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `DOM parsing with elements failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
   }
 }
 
@@ -2716,7 +2933,7 @@ function decodeTableCellEntities(text: string): string {
     ['&euro;', '€'],
     ['&copy;', '©'],
     ['&reg;', '®'],
-    ['&trade;', '™']
+    ['&trade;', '™'],
   ]);
 
   let decoded = text;
@@ -2750,11 +2967,14 @@ function decodeTableCellEntities(text: string): string {
  * Enhanced with advanced whitespace and line break processing
  * Requirements: 2.2, 2.3, 2.4
  */
-export function enhancedTextCleanup(text: string, options: {
-  role?: 'user' | 'assistant';
-  preserveMarkdown?: boolean;
-  aggressiveCleanup?: boolean;
-} = {}): string {
+export function enhancedTextCleanup(
+  text: string,
+  options: {
+    role?: 'user' | 'assistant';
+    preserveMarkdown?: boolean;
+    aggressiveCleanup?: boolean;
+  } = {}
+): string {
   if (!text || typeof text !== 'string') {
     return '';
   }
@@ -2767,14 +2987,14 @@ export function enhancedTextCleanup(text: string, options: {
   // Step 2: Enhanced whitespace processing based on content type
   cleaned = enhancedWhitespaceProcessing(cleaned, {
     ...(options.role && { role: options.role }),
-    ...(options.preserveMarkdown !== undefined && { preserveFormatting: options.preserveMarkdown })
+    ...(options.preserveMarkdown !== undefined && { preserveFormatting: options.preserveMarkdown }),
   });
 
   // Step 3: Enhanced quote processing (NEW - Requirements: 2.4)
   cleaned = enhancedQuoteProcessing(cleaned, {
     ...(options.role && { role: options.role }),
     aggressiveRemoval: options.role === 'user', // More aggressive for user messages
-    preserveCodeQuotes: true
+    preserveCodeQuotes: true,
   });
 
   // Step 4: Role-specific cleanup
@@ -2815,10 +3035,7 @@ function preprocessNestedStrongTags(html: string): string {
 
   // Handle standalone strong tags with data attributes
   // This ensures they get converted to markdown bold properly
-  processed = processed.replace(
-    /<strong\s+[^>]*data-[^>]*>(.*?)<\/strong>/gis,
-    '**$1**'
-  );
+  processed = processed.replace(/<strong\s+[^>]*data-[^>]*>(.*?)<\/strong>/gis, '**$1**');
 
   return processed;
 }
@@ -2832,14 +3049,14 @@ function preserveExistingCodeBlocks(html: string, placeholders: Map<string, stri
   let placeholderIndex = 0;
 
   // Preserve existing markdown code blocks (```...```)
-  preserved = preserved.replace(/```[\s\S]*?```/g, (match) => {
+  preserved = preserved.replace(/```[\s\S]*?```/g, match => {
     const placeholder = `__CODE_BLOCK_PLACEHOLDER_${placeholderIndex++}__`;
     placeholders.set(placeholder, match);
     return placeholder;
   });
 
   // Preserve inline code (`...`)
-  preserved = preserved.replace(/`[^`]+`/g, (match) => {
+  preserved = preserved.replace(/`[^`]+`/g, match => {
     const placeholder = `__INLINE_CODE_PLACEHOLDER_${placeholderIndex++}__`;
     placeholders.set(placeholder, match);
     return placeholder;
@@ -2851,7 +3068,7 @@ function preserveExistingCodeBlocks(html: string, placeholders: Map<string, stri
 /**
  * Process nested lists by converting from innermost to outermost
  * Requirements: 3.7, 3.8 - Proper handling of nested list structures
- * 
+ *
  * @param html - HTML string containing lists
  * @returns HTML string with lists converted to Markdown
  */
@@ -2871,7 +3088,8 @@ function processNestedLists(html: string): string {
     processed = processed.replace(ulPattern, (match, content) => {
       hasChanges = true;
       // Calculate indentation level based on nesting depth
-      const indentLevel = (processed.substring(0, processed.indexOf(match)).match(/\n  /g) || []).length;
+      const indentLevel = (processed.substring(0, processed.indexOf(match)).match(/\n  /g) || [])
+        .length;
       const result = convertUnorderedList(content, indentLevel);
       // Add newline before the result to ensure proper separation
       return '\n' + result;
@@ -2882,7 +3100,8 @@ function processNestedLists(html: string): string {
     processed = processed.replace(olPattern, (match, content) => {
       hasChanges = true;
       // Calculate indentation level based on nesting depth
-      const indentLevel = (processed.substring(0, processed.indexOf(match)).match(/\n  /g) || []).length;
+      const indentLevel = (processed.substring(0, processed.indexOf(match)).match(/\n  /g) || [])
+        .length;
       const result = convertOrderedList(content, indentLevel);
       // Add newline before the result to ensure proper separation
       return '\n' + result;
@@ -2895,7 +3114,7 @@ function processNestedLists(html: string): string {
 /**
  * Enhanced HTML tables to Markdown table format conversion
  * Requirements: 3.21-3.25 - Comprehensive table conversion support
- * 
+ *
  * Enhancements for Task 3.8:
  * - Improved header detection (th elements and thead/tbody structure)
  * - Enhanced special character escaping (pipe characters, newlines)
@@ -2916,29 +3135,37 @@ function convertTablesToMarkdown(html: string): string {
       hasExplicitHeaders = hasTheadTbody || hasThElements;
 
       // Process table rows with enhanced header detection
-      tableContent.replace(/<tr[^>]*>([\s\S]*?)<\/tr>/gi, (rowMatch: string, rowContent: string) => {
-        const cells: string[] = [];
-        let isHeaderRow = false;
+      tableContent.replace(
+        /<tr[^>]*>([\s\S]*?)<\/tr>/gi,
+        (rowMatch: string, rowContent: string) => {
+          const cells: string[] = [];
+          let isHeaderRow = false;
 
-        // Check if this row is in thead or contains th elements
-        const parentThead = tableContent.substring(0, tableContent.indexOf(rowMatch)).includes('<thead');
-        const containsThElements = /<th[^>]*>/.test(rowContent);
-        isHeaderRow = parentThead || containsThElements;
+          // Check if this row is in thead or contains th elements
+          const parentThead = tableContent
+            .substring(0, tableContent.indexOf(rowMatch))
+            .includes('<thead');
+          const containsThElements = /<th[^>]*>/.test(rowContent);
+          isHeaderRow = parentThead || containsThElements;
 
-        // Extract cells with enhanced processing
-        rowContent.replace(/<(th|td)[^>]*>([\s\S]*?)<\/\1>/gi, (cellMatch: string, cellType: string, cellContent: string) => {
-          // Enhanced cell content processing
-          let cleanContent = processTableCellContent(cellContent);
-          cells.push(cleanContent);
-          return cellMatch;
-        });
+          // Extract cells with enhanced processing
+          rowContent.replace(
+            /<(th|td)[^>]*>([\s\S]*?)<\/\1>/gi,
+            (cellMatch: string, cellType: string, cellContent: string) => {
+              // Enhanced cell content processing
+              let cleanContent = processTableCellContent(cellContent);
+              cells.push(cleanContent);
+              return cellMatch;
+            }
+          );
 
-        if (cells.length > 0) {
-          rows.push({ cells, isHeader: isHeaderRow });
+          if (cells.length > 0) {
+            rows.push({ cells, isHeader: isHeaderRow });
+          }
+
+          return rowMatch;
         }
-
-        return rowMatch;
-      });
+      );
 
       if (rows.length === 0) {
         console.warn('No table rows found, returning original HTML');
@@ -2947,7 +3174,6 @@ function convertTablesToMarkdown(html: string): string {
 
       // Enhanced Markdown table generation
       return generateMarkdownTable(rows, hasExplicitHeaders);
-
     } catch (error) {
       console.error('Enhanced table conversion failed:', error);
       // Fallback to basic table conversion
@@ -3019,7 +3245,7 @@ function analyzeQuoteContext(text: string): {
     hasCodeBlocks: /```[\s\S]*?```/.test(text),
     hasInlineCode: /`[^`]+`/.test(text),
     hasNestedQuotes: /["'][^"']*["'][^"']*["']/.test(text),
-    quoteTypes: Array.from(new Set(text.match(/["'`]/g) || []))
+    quoteTypes: Array.from(new Set(text.match(/["'`]/g) || [])),
   };
 }
 
@@ -3028,12 +3254,15 @@ function analyzeQuoteContext(text: string): {
  * Handles various quote types and provides role-specific processing
  * Requirements: 2.4
  */
-export function processQuotes(text: string, options: {
-  role?: 'user' | 'assistant';
-  removeUnnecessaryQuotes?: boolean;
-  preserveInlineQuotes?: boolean;
-  normalizeQuoteTypes?: boolean;
-} = {}): string {
+export function processQuotes(
+  text: string,
+  options: {
+    role?: 'user' | 'assistant';
+    removeUnnecessaryQuotes?: boolean;
+    preserveInlineQuotes?: boolean;
+    normalizeQuoteTypes?: boolean;
+  } = {}
+): string {
   if (!text || typeof text !== 'string') {
     return '';
   }
@@ -3041,7 +3270,8 @@ export function processQuotes(text: string, options: {
   let processed = text;
 
   // Step 1: Normalize different quote types if requested
-  if (options.normalizeQuoteTypes !== false) { // Default to true
+  if (options.normalizeQuoteTypes !== false) {
+    // Default to true
     processed = normalizeQuoteTypes(processed);
   }
 
@@ -3062,7 +3292,10 @@ export function processQuotes(text: string, options: {
  * Preserve quotes in code contexts
  * Requirements: 2.4
  */
-function preserveCodeQuotes(text: string, analysis: { hasCodeBlocks: boolean; hasInlineCode: boolean }): string {
+function preserveCodeQuotes(
+  text: string,
+  analysis: { hasCodeBlocks: boolean; hasInlineCode: boolean }
+): string {
   if (!analysis.hasCodeBlocks && !analysis.hasInlineCode) {
     return text;
   }
@@ -3076,7 +3309,7 @@ function preserveCodeQuotes(text: string, analysis: { hasCodeBlocks: boolean; ha
 /**
  * Convert ordered list HTML content to Markdown with proper nesting support
  * Requirements: 3.7, 3.8 - Ordered list conversion with nested structure handling
- * 
+ *
  * @param content - HTML content inside <ol> tags
  * @param indentLevel - Current nesting level for indentation
  * @returns Converted Markdown list string
@@ -3092,7 +3325,7 @@ function convertOrderedList(content: string, indentLevel: number = 0): string {
     let processedContent = liContent
       .replace(/<[^>]*>/g, '') // Remove remaining HTML tags
       .trim();
-    
+
     // Only normalize whitespace if there are no newlines (indicating nested lists)
     if (!processedContent.includes('\n')) {
       processedContent = processedContent.replace(/\s+/g, ' ');
@@ -3104,11 +3337,11 @@ function convertOrderedList(content: string, indentLevel: number = 0): string {
       const lines = processedContent.split('\n');
       const firstLine = lines[0] ? lines[0].trim() : '';
       const nestedLines = lines.slice(1).filter((line: string) => line.trim());
-      
+
       // Check if the first line is already a list item
       let mainContent = '';
       let allNestedLines = [];
-      
+
       if (firstLine.startsWith('- ') || /^\d+\. /.test(firstLine)) {
         // The first line is already a nested list item
         allNestedLines = [firstLine, ...nestedLines];
@@ -3117,7 +3350,7 @@ function convertOrderedList(content: string, indentLevel: number = 0): string {
         mainContent = firstLine;
         allNestedLines = nestedLines;
       }
-      
+
       // Add the main content if it exists
       if (mainContent) {
         result += `${indent}${counter}. ${mainContent}\n`;
@@ -3125,7 +3358,7 @@ function convertOrderedList(content: string, indentLevel: number = 0): string {
         // If there's no main content, this is just a container for nested lists
         result += `${indent}${counter}. \n`;
       }
-      
+
       // Process all nested lines with proper indentation
       for (const line of allNestedLines) {
         if (line.trim()) {
@@ -3146,7 +3379,7 @@ function convertOrderedList(content: string, indentLevel: number = 0): string {
         result += `${indent}${counter}. \n`; // Handle empty list items
       }
     }
-    
+
     counter++;
     return match;
   });
@@ -3157,7 +3390,7 @@ function convertOrderedList(content: string, indentLevel: number = 0): string {
 /**
  * Convert unordered list HTML content to Markdown with proper nesting support
  * Requirements: 3.7, 3.8 - Unordered list conversion with nested structure handling
- * 
+ *
  * @param content - HTML content inside <ul> tags
  * @param indentLevel - Current nesting level for indentation
  * @returns Converted Markdown list string
@@ -3172,7 +3405,7 @@ function convertUnorderedList(content: string, indentLevel: number = 0): string 
     let processedContent = liContent
       .replace(/<[^>]*>/g, '') // Remove remaining HTML tags
       .trim();
-    
+
     // Only normalize whitespace if there are no newlines (indicating nested lists)
     if (!processedContent.includes('\n')) {
       processedContent = processedContent.replace(/\s+/g, ' ');
@@ -3184,11 +3417,11 @@ function convertUnorderedList(content: string, indentLevel: number = 0): string 
       const lines = processedContent.split('\n');
       const firstLine = lines[0] ? lines[0].trim() : '';
       const nestedLines = lines.slice(1).filter((line: string) => line.trim());
-      
+
       // Check if the first line is already a list item
       let mainContent = '';
       let allNestedLines = [];
-      
+
       if (firstLine.startsWith('- ') || /^\d+\. /.test(firstLine)) {
         // The first line is already a nested list item
         allNestedLines = [firstLine, ...nestedLines];
@@ -3197,7 +3430,7 @@ function convertUnorderedList(content: string, indentLevel: number = 0): string 
         mainContent = firstLine;
         allNestedLines = nestedLines;
       }
-      
+
       // Add the main content if it exists
       if (mainContent) {
         result += `${indent}- ${mainContent}\n`;
@@ -3205,7 +3438,7 @@ function convertUnorderedList(content: string, indentLevel: number = 0): string 
         // If there's no main content, this is just a container for nested lists
         result += `${indent}- \n`;
       }
-      
+
       // Process all nested lines with proper indentation
       for (const line of allNestedLines) {
         if (line.trim()) {
@@ -3226,7 +3459,7 @@ function convertUnorderedList(content: string, indentLevel: number = 0): string 
         result += `${indent}- \n`; // Handle empty list items
       }
     }
-    
+
     return match;
   });
 
@@ -3247,7 +3480,7 @@ function decodeBasicHtmlEntities(text: string): string {
     ['&quot;', '"'],
     ['&#39;', "'"],
     ['&#x27;', "'"],
-    ['&#x2F;', '/']
+    ['&#x2F;', '/'],
   ]);
 
   let decoded = text;
@@ -3263,13 +3496,16 @@ function decodeBasicHtmlEntities(text: string): string {
  * Enhanced with advanced whitespace and line break processing
  * Requirements: 2.2, 2.3
  */
-export function cleanupText(text: string, options: {
-  decodeEntities?: boolean;
-  preserveWhitespace?: boolean;
-  removeExtraSpaces?: boolean;
-  preserveLineBreaks?: boolean;
-  normalizeLineBreaks?: boolean;
-} = {}): string {
+export function cleanupText(
+  text: string,
+  options: {
+    decodeEntities?: boolean;
+    preserveWhitespace?: boolean;
+    removeExtraSpaces?: boolean;
+    preserveLineBreaks?: boolean;
+    normalizeLineBreaks?: boolean;
+  } = {}
+): string {
   if (!text || typeof text !== 'string') {
     return '';
   }
@@ -3277,16 +3513,19 @@ export function cleanupText(text: string, options: {
   let cleaned = text;
 
   // Comprehensive HTML entity decoding
-  if (options.decodeEntities !== false) { // Default to true
+  if (options.decodeEntities !== false) {
+    // Default to true
     cleaned = decodeHtmlEntities(cleaned);
   }
 
   // Advanced whitespace and line break processing
   if (!options.preserveWhitespace) {
     cleaned = processWhitespaceAndLineBreaks(cleaned, {
-      ...(options.preserveLineBreaks !== undefined && { preserveLineBreaks: options.preserveLineBreaks }),
+      ...(options.preserveLineBreaks !== undefined && {
+        preserveLineBreaks: options.preserveLineBreaks,
+      }),
       normalizeLineBreaks: options.normalizeLineBreaks !== false, // Default to true
-      removeExtraSpaces: options.removeExtraSpaces !== false // Default to true
+      removeExtraSpaces: options.removeExtraSpaces !== false, // Default to true
     });
   }
 
@@ -3331,13 +3570,14 @@ function processTableCellContent(cellContent: string): string {
   return cleanContent || ' '; // Use single space for empty cells to maintain table structure
 }
 
-
-
 /**
  * Generate Markdown table from processed rows
  * Requirements: 3.21, 3.22, 3.23 - Table structure generation
  */
-function generateMarkdownTable(rows: Array<{ cells: string[]; isHeader: boolean }>, hasExplicitHeaders: boolean): string {
+function generateMarkdownTable(
+  rows: Array<{ cells: string[]; isHeader: boolean }>,
+  hasExplicitHeaders: boolean
+): string {
   if (rows.length === 0) {
     return '';
   }
@@ -3351,7 +3591,7 @@ function generateMarkdownTable(rows: Array<{ cells: string[]; isHeader: boolean 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     if (!row) continue; // Skip undefined rows
-    
+
     // Pad row to maximum column count
     const paddedCells = [...row.cells];
     while (paddedCells.length < maxColumns) {
@@ -3363,11 +3603,11 @@ function generateMarkdownTable(rows: Array<{ cells: string[]; isHeader: boolean 
     markdownTable += markdownRow + '\n';
 
     // Add separator row after first row (header) or after explicit header rows
-    const shouldAddSeparator = !headerProcessed && (
-      i === 0 || // Always add separator after first row
-      (hasExplicitHeaders && row.isHeader) // Or after explicit header rows
-    );
-    
+    const shouldAddSeparator =
+      !headerProcessed &&
+      (i === 0 || // Always add separator after first row
+        (hasExplicitHeaders && row.isHeader)); // Or after explicit header rows
+
     if (shouldAddSeparator) {
       const separators = Array(maxColumns).fill('---');
       const separatorRow = `| ${separators.join(' | ')} |`;
@@ -3386,23 +3626,26 @@ function generateMarkdownTable(rows: Array<{ cells: string[]; isHeader: boolean 
 function fallbackTableConversion(tableContent: string): string {
   try {
     console.warn('Using fallback table conversion');
-    
+
     // Simple row extraction
     const rows: string[][] = [];
     tableContent.replace(/<tr[^>]*>([\s\S]*?)<\/tr>/gi, (rowMatch: string, rowContent: string) => {
       const cells: string[] = [];
-      rowContent.replace(/<(th|td)[^>]*>([\s\S]*?)<\/\1>/gi, (cellMatch: string, cellType: string, cellContent: string) => {
-        // Basic cleaning
-        let cleanContent = cellContent
-          .replace(/<[^>]*>/g, '') // Remove all HTML tags
-          .replace(/\|/g, '\\|') // Escape pipes
-          .replace(/\s+/g, ' ') // Normalize whitespace
-          .trim();
-        
-        cells.push(cleanContent || ' ');
-        return cellMatch;
-      });
-      
+      rowContent.replace(
+        /<(th|td)[^>]*>([\s\S]*?)<\/\1>/gi,
+        (cellMatch: string, cellType: string, cellContent: string) => {
+          // Basic cleaning
+          let cleanContent = cellContent
+            .replace(/<[^>]*>/g, '') // Remove all HTML tags
+            .replace(/\|/g, '\\|') // Escape pipes
+            .replace(/\s+/g, ' ') // Normalize whitespace
+            .trim();
+
+          cells.push(cleanContent || ' ');
+          return cellMatch;
+        }
+      );
+
       if (cells.length > 0) {
         rows.push(cells);
       }
@@ -3419,7 +3662,7 @@ function fallbackTableConversion(tableContent: string): string {
       markdownTable += '| ' + rows[0].join(' | ') + ' |\n';
       const separators = rows[0].map(() => '---');
       markdownTable += '| ' + separators.join(' | ') + ' |\n';
-      
+
       for (let i = 1; i < rows.length; i++) {
         const row = rows[i];
         if (row) {
@@ -3429,7 +3672,6 @@ function fallbackTableConversion(tableContent: string): string {
     }
 
     return '\n' + markdownTable + '\n';
-
   } catch (fallbackError) {
     console.error('Fallback table conversion also failed:', fallbackError);
     return ''; // Return empty string as last resort
@@ -3440,9 +3682,12 @@ function fallbackTableConversion(tableContent: string): string {
  * Final cleanup and normalization of converted Markdown
  * Requirements: 3.1-3.25 - Final processing and cleanup
  */
-function finalizeMarkdownConversion(markdown: string, options: {
-  chatgptContext?: boolean;
-} = {}): string {
+function finalizeMarkdownConversion(
+  markdown: string,
+  options: {
+    chatgptContext?: boolean;
+  } = {}
+): string {
   let finalized = markdown;
 
   // Special handling for ChatGPT content: convert single line breaks to spaces
@@ -3480,15 +3725,18 @@ function finalizeMarkdownConversion(markdown: string, options: {
  * Enhanced with intelligent content analysis and context-aware processing
  * Requirements: 2.3
  */
-export function processWhitespaceAndLineBreaks(text: string, options: {
-  preserveLineBreaks?: boolean;
-  normalizeLineBreaks?: boolean;
-  removeExtraSpaces?: boolean;
-  preserveIndentation?: boolean;
-  contentType?: 'user' | 'assistant' | 'generic';
-  hasCodeBlocks?: boolean;
-  hasMarkdown?: boolean;
-} = {}): string {
+export function processWhitespaceAndLineBreaks(
+  text: string,
+  options: {
+    preserveLineBreaks?: boolean;
+    normalizeLineBreaks?: boolean;
+    removeExtraSpaces?: boolean;
+    preserveIndentation?: boolean;
+    contentType?: 'user' | 'assistant' | 'generic';
+    hasCodeBlocks?: boolean;
+    hasMarkdown?: boolean;
+  } = {}
+): string {
   if (!text || typeof text !== 'string') {
     return '';
   }
@@ -3508,16 +3756,18 @@ export function processWhitespaceAndLineBreaks(text: string, options: {
     processed = preserveIntentionalLineBreaks(processed, {
       ...(options.contentType && { contentType: options.contentType }),
       ...(options.hasCodeBlocks !== undefined && { hasCodeBlocks: options.hasCodeBlocks }),
-      ...(options.hasMarkdown !== undefined && { hasMarkdown: options.hasMarkdown })
+      ...(options.hasMarkdown !== undefined && { hasMarkdown: options.hasMarkdown }),
     });
   }
 
   // Step 4: Handle spaces and tabs with context awareness
   if (options.removeExtraSpaces !== false) {
     processed = processSpaces(processed, {
-      ...(options.preserveIndentation !== undefined && { preserveIndentation: options.preserveIndentation }),
+      ...(options.preserveIndentation !== undefined && {
+        preserveIndentation: options.preserveIndentation,
+      }),
       ...(options.contentType && { contentType: options.contentType }),
-      ...(options.hasCodeBlocks !== undefined && { hasCodeBlocks: options.hasCodeBlocks })
+      ...(options.hasCodeBlocks !== undefined && { hasCodeBlocks: options.hasCodeBlocks }),
     });
   }
 
@@ -3602,11 +3852,14 @@ export function convertHtmlLineBreaks(text: string): string {
  * Enhanced with content-type awareness and improved heuristics
  * Requirements: 2.3
  */
-export function preserveIntentionalLineBreaks(text: string, options: {
-  contentType?: 'user' | 'assistant' | 'generic';
-  hasCodeBlocks?: boolean;
-  hasMarkdown?: boolean;
-} = {}): string {
+export function preserveIntentionalLineBreaks(
+  text: string,
+  options: {
+    contentType?: 'user' | 'assistant' | 'generic';
+    hasCodeBlocks?: boolean;
+    hasMarkdown?: boolean;
+  } = {}
+): string {
   if (!text || typeof text !== 'string') {
     return '';
   }
@@ -3622,7 +3875,7 @@ export function preserveIntentionalLineBreaks(text: string, options: {
   } else if (options.contentType === 'assistant') {
     preserved = preserveAssistantLineBreaks(preserved, {
       ...(options.hasCodeBlocks !== undefined && { hasCodeBlocks: options.hasCodeBlocks }),
-      ...(options.hasMarkdown !== undefined && { hasMarkdown: options.hasMarkdown })
+      ...(options.hasMarkdown !== undefined && { hasMarkdown: options.hasMarkdown }),
     });
   } else {
     preserved = preserveGenericLineBreaks(preserved);
@@ -3671,10 +3924,13 @@ function preserveUserLineBreaks(text: string): string {
  * Preserve line breaks in assistant content with markdown awareness
  * Requirements: 2.3
  */
-function preserveAssistantLineBreaks(text: string, options: {
-  hasCodeBlocks?: boolean;
-  hasMarkdown?: boolean;
-} = {}): string {
+function preserveAssistantLineBreaks(
+  text: string,
+  options: {
+    hasCodeBlocks?: boolean;
+    hasMarkdown?: boolean;
+  } = {}
+): string {
   let preserved = text;
 
   // More conservative approach for assistant messages
@@ -3772,11 +4028,14 @@ function preserveMarkdownLineBreaks(text: string): string {
  * Enhanced with content-type awareness and improved heuristics
  * Requirements: 2.3
  */
-export function processSpaces(text: string, options: {
-  preserveIndentation?: boolean;
-  contentType?: 'user' | 'assistant' | 'generic';
-  hasCodeBlocks?: boolean;
-} = {}): string {
+export function processSpaces(
+  text: string,
+  options: {
+    preserveIndentation?: boolean;
+    contentType?: 'user' | 'assistant' | 'generic';
+    hasCodeBlocks?: boolean;
+  } = {}
+): string {
   if (!text || typeof text !== 'string') {
     return '';
   }
@@ -3784,20 +4043,19 @@ export function processSpaces(text: string, options: {
   let processed = text;
 
   // Determine processing strategy based on content characteristics
-  const shouldPreserveIndentation = options.preserveIndentation ||
-    options.hasCodeBlocks ||
-    options.contentType === 'assistant';
+  const shouldPreserveIndentation =
+    options.preserveIndentation || options.hasCodeBlocks || options.contentType === 'assistant';
 
   if (shouldPreserveIndentation) {
     // Preserve indentation at the beginning of lines
     processed = processSpacesWithIndentation(processed, {
       ...(options.contentType && { contentType: options.contentType }),
-      ...(options.hasCodeBlocks !== undefined && { hasCodeBlocks: options.hasCodeBlocks })
+      ...(options.hasCodeBlocks !== undefined && { hasCodeBlocks: options.hasCodeBlocks }),
     });
   } else {
     // Standard space processing
     processed = processSpacesStandard(processed, {
-      ...(options.contentType && { contentType: options.contentType })
+      ...(options.contentType && { contentType: options.contentType }),
     });
   }
 
@@ -3809,10 +4067,13 @@ export function processSpaces(text: string, options: {
  * Enhanced with content-type awareness and improved pattern recognition
  * Requirements: 2.3
  */
-function processSpacesWithIndentation(text: string, options: {
-  contentType?: 'user' | 'assistant' | 'generic';
-  hasCodeBlocks?: boolean;
-} = {}): string {
+function processSpacesWithIndentation(
+  text: string,
+  options: {
+    contentType?: 'user' | 'assistant' | 'generic';
+    hasCodeBlocks?: boolean;
+  } = {}
+): string {
   let processed = text;
 
   // Step 1: Handle code blocks specially (preserve all whitespace within them)
@@ -3910,9 +4171,12 @@ function processAssistantIndentation(text: string): string {
  * Enhanced with content-type awareness and improved edge case handling
  * Requirements: 2.3
  */
-function processSpacesStandard(text: string, options: {
-  contentType?: 'user' | 'assistant' | 'generic';
-} = {}): string {
+function processSpacesStandard(
+  text: string,
+  options: {
+    contentType?: 'user' | 'assistant' | 'generic';
+  } = {}
+): string {
   let processed = text;
 
   // Step 1: Replace multiple spaces with single space (but be context-aware)
@@ -3943,7 +4207,11 @@ function processSpacesStandard(text: string, options: {
       const line = string.substring(offset).split('\n')[0];
 
       // Preserve leading spaces if line looks like a list item or quote
-      if (/^[-*+•]\s/.test(line.trim()) || /^\d+\.\s/.test(line.trim()) || /^>\s/.test(line.trim())) {
+      if (
+        /^[-*+•]\s/.test(line.trim()) ||
+        /^\d+\.\s/.test(line.trim()) ||
+        /^>\s/.test(line.trim())
+      ) {
         return match.length > 4 ? '  ' : match; // Normalize but preserve some indentation
       }
 
@@ -3965,9 +4233,12 @@ function processSpacesStandard(text: string, options: {
  * Handle special spacing patterns based on content type
  * Requirements: 2.3
  */
-function handleSpecialSpacingPatterns(text: string, options: {
-  contentType?: 'user' | 'assistant' | 'generic';
-} = {}): string {
+function handleSpecialSpacingPatterns(
+  text: string,
+  options: {
+    contentType?: 'user' | 'assistant' | 'generic';
+  } = {}
+): string {
   let processed = text;
 
   // Handle spacing around punctuation
@@ -3995,15 +4266,18 @@ function handleSpecialSpacingPatterns(text: string, options: {
  * Finalize whitespace processing with validation and cleanup
  * Requirements: 2.3
  */
-function finalizeWhitespaceProcessing(text: string, options: {
-  preserveLineBreaks?: boolean;
-  normalizeLineBreaks?: boolean;
-  removeExtraSpaces?: boolean;
-  preserveIndentation?: boolean;
-  contentType?: 'user' | 'assistant' | 'generic';
-  hasCodeBlocks?: boolean;
-  hasMarkdown?: boolean;
-} = {}): string {
+function finalizeWhitespaceProcessing(
+  text: string,
+  options: {
+    preserveLineBreaks?: boolean;
+    normalizeLineBreaks?: boolean;
+    removeExtraSpaces?: boolean;
+    preserveIndentation?: boolean;
+    contentType?: 'user' | 'assistant' | 'generic';
+    hasCodeBlocks?: boolean;
+    hasMarkdown?: boolean;
+  } = {}
+): string {
   let finalized = text;
 
   // Step 1: Final cleanup of excessive whitespace
@@ -4026,11 +4300,14 @@ function finalizeWhitespaceProcessing(text: string, options: {
  * Validate and fix common whitespace issues
  * Requirements: 2.3
  */
-function validateAndFixWhitespace(text: string, options: {
-  contentType?: 'user' | 'assistant' | 'generic';
-  hasCodeBlocks?: boolean;
-  hasMarkdown?: boolean;
-} = {}): string {
+function validateAndFixWhitespace(
+  text: string,
+  options: {
+    contentType?: 'user' | 'assistant' | 'generic';
+    hasCodeBlocks?: boolean;
+    hasMarkdown?: boolean;
+  } = {}
+): string {
   let validated = text;
 
   // Fix spacing around punctuation
@@ -4103,12 +4380,15 @@ function validateCodeBlockWhitespace(text: string): string {
  * Enhanced whitespace processing for different content types
  * Requirements: 2.3
  */
-export function enhancedWhitespaceProcessing(text: string, contentType: {
-  role?: 'user' | 'assistant';
-  hasCodeBlocks?: boolean;
-  hasMarkdown?: boolean;
-  preserveFormatting?: boolean;
-} = {}): string {
+export function enhancedWhitespaceProcessing(
+  text: string,
+  contentType: {
+    role?: 'user' | 'assistant';
+    hasCodeBlocks?: boolean;
+    hasMarkdown?: boolean;
+    preserveFormatting?: boolean;
+  } = {}
+): string {
   if (!text || typeof text !== 'string') {
     return '';
   }
@@ -4129,7 +4409,7 @@ export function enhancedWhitespaceProcessing(text: string, contentType: {
       preserveIndentation: false,
       contentType: 'user',
       hasCodeBlocks: hasCodeBlocks,
-      hasMarkdown: hasMarkdown
+      hasMarkdown: hasMarkdown,
     });
   } else if (contentType.role === 'assistant') {
     // Assistant messages: preserve markdown and code formatting
@@ -4140,7 +4420,7 @@ export function enhancedWhitespaceProcessing(text: string, contentType: {
       preserveIndentation: hasCodeBlocks,
       contentType: 'assistant',
       hasCodeBlocks: hasCodeBlocks,
-      hasMarkdown: hasMarkdown
+      hasMarkdown: hasMarkdown,
     });
 
     // Special handling for code blocks
@@ -4156,7 +4436,7 @@ export function enhancedWhitespaceProcessing(text: string, contentType: {
       preserveIndentation: preserveFormatting,
       contentType: 'generic',
       hasCodeBlocks: hasCodeBlocks,
-      hasMarkdown: hasMarkdown
+      hasMarkdown: hasMarkdown,
     });
   }
 
@@ -4171,13 +4451,13 @@ function preserveCodeBlockFormatting(text: string): string {
   let preserved = text;
 
   // Preserve whitespace within code blocks (```...```)
-  preserved = preserved.replace(/(```[\s\S]*?```)/g, (match) => {
+  preserved = preserved.replace(/(```[\s\S]*?```)/g, match => {
     // Don't process whitespace within code blocks
     return match;
   });
 
   // Preserve whitespace within inline code (`...`)
-  preserved = preserved.replace(/(`[^`]+`)/g, (match) => {
+  preserved = preserved.replace(/(`[^`]+`)/g, match => {
     // Don't process whitespace within inline code
     return match;
   });
@@ -4231,7 +4511,7 @@ export function decodeHtmlEntities(text: string): string {
     ['&pound;', '£'],
     ['&yen;', '¥'],
     ['&cent;', '¢'],
-    ['&curren;', '¤']
+    ['&curren;', '¤'],
   ]);
 
   // Replace named entities
@@ -4243,9 +4523,11 @@ export function decodeHtmlEntities(text: string): string {
   decoded = decoded.replace(/&#(\d+);/g, (match, num) => {
     try {
       const charCode = parseInt(num, 10);
-      if (charCode >= 32 && charCode <= 126) { // Printable ASCII range
+      if (charCode >= 32 && charCode <= 126) {
+        // Printable ASCII range
         return String.fromCharCode(charCode);
-      } else if (charCode > 126 && charCode < 65536) { // Extended Unicode range
+      } else if (charCode > 126 && charCode < 65536) {
+        // Extended Unicode range
         return String.fromCharCode(charCode);
       }
       return match; // Keep original if out of safe range
@@ -4259,9 +4541,11 @@ export function decodeHtmlEntities(text: string): string {
   decoded = decoded.replace(/&#x([0-9a-fA-F]+);/g, (match, hex) => {
     try {
       const charCode = parseInt(hex, 16);
-      if (charCode >= 32 && charCode <= 126) { // Printable ASCII range
+      if (charCode >= 32 && charCode <= 126) {
+        // Printable ASCII range
         return String.fromCharCode(charCode);
-      } else if (charCode > 126 && charCode < 65536) { // Extended Unicode range
+      } else if (charCode > 126 && charCode < 65536) {
+        // Extended Unicode range
         return String.fromCharCode(charCode);
       }
       return match; // Keep original if out of safe range
@@ -4277,12 +4561,15 @@ export function decodeHtmlEntities(text: string): string {
     ['&amp', '&'],
     ['&lt', '<'],
     ['&gt', '>'],
-    ['&quot', '"']
+    ['&quot', '"'],
   ]);
 
   for (const [entity, replacement] of malformedEntities) {
     // Only replace if not followed by alphanumeric (to avoid false positives)
-    decoded = decoded.replace(new RegExp(escapeRegExp(entity) + '(?![a-zA-Z0-9])', 'g'), replacement);
+    decoded = decoded.replace(
+      new RegExp(escapeRegExp(entity) + '(?![a-zA-Z0-9])', 'g'),
+      replacement
+    );
   }
 
   return decoded;
@@ -4296,25 +4583,28 @@ function escapeRegExp(string: string): string {
   return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-
-
 /**
  * Process quotes in user messages
  * More aggressive removal of unnecessary surrounding quotes
  * Requirements: 2.4
  */
-function processUserQuotes(text: string, options: {
-  removeUnnecessaryQuotes?: boolean;
-  preserveInlineQuotes?: boolean;
-} = {}): string {
+function processUserQuotes(
+  text: string,
+  options: {
+    removeUnnecessaryQuotes?: boolean;
+    preserveInlineQuotes?: boolean;
+  } = {}
+): string {
   let processed = text;
 
-  if (options.removeUnnecessaryQuotes !== false) { // Default to true
+  if (options.removeUnnecessaryQuotes !== false) {
+    // Default to true
     processed = removeUnnecessarySurroundingQuotes(processed, 'user');
   }
 
   // Preserve inline quotes in user messages (they're usually intentional)
-  if (options.preserveInlineQuotes !== false) { // Default to true
+  if (options.preserveInlineQuotes !== false) {
+    // Default to true
     // Don't remove quotes that appear to be part of the content
     // This is handled by the surrounding quote detection logic
   }
@@ -4327,15 +4617,19 @@ function processUserQuotes(text: string, options: {
  * More conservative approach, preserving intentional quotes
  * Requirements: 2.4
  */
-function processAssistantQuotes(text: string, options: {
-  removeUnnecessaryQuotes?: boolean;
-  preserveInlineQuotes?: boolean;
-} = {}): string {
+function processAssistantQuotes(
+  text: string,
+  options: {
+    removeUnnecessaryQuotes?: boolean;
+    preserveInlineQuotes?: boolean;
+  } = {}
+): string {
   let processed = text;
 
   // Assistant messages are less likely to have unnecessary surrounding quotes
   // Be more conservative in removal
-  if (options.removeUnnecessaryQuotes === true) { // Explicit opt-in for assistant
+  if (options.removeUnnecessaryQuotes === true) {
+    // Explicit opt-in for assistant
     processed = removeUnnecessarySurroundingQuotes(processed, 'assistant');
   }
 
@@ -4349,13 +4643,17 @@ function processAssistantQuotes(text: string, options: {
  * Generic quote processing for unknown content types
  * Requirements: 2.4
  */
-function processGenericQuotes(text: string, options: {
-  removeUnnecessaryQuotes?: boolean;
-  preserveInlineQuotes?: boolean;
-} = {}): string {
+function processGenericQuotes(
+  text: string,
+  options: {
+    removeUnnecessaryQuotes?: boolean;
+    preserveInlineQuotes?: boolean;
+  } = {}
+): string {
   let processed = text;
 
-  if (options.removeUnnecessaryQuotes === true) { // Explicit opt-in for generic
+  if (options.removeUnnecessaryQuotes === true) {
+    // Explicit opt-in for generic
     processed = removeUnnecessarySurroundingQuotes(processed, 'generic');
   }
 
@@ -4366,7 +4664,10 @@ function processGenericQuotes(text: string, options: {
  * Remove unnecessary surrounding quotes with intelligent detection
  * Requirements: 2.4
  */
-export function removeUnnecessarySurroundingQuotes(text: string, contentType: 'user' | 'assistant' | 'generic' = 'generic'): string {
+export function removeUnnecessarySurroundingQuotes(
+  text: string,
+  contentType: 'user' | 'assistant' | 'generic' = 'generic'
+): string {
   if (!text || text.length < 2) {
     return text;
   }
@@ -4375,13 +4676,16 @@ export function removeUnnecessarySurroundingQuotes(text: string, contentType: 'u
 
   // Define quote pairs to check
   const quotePairs = [
-    ['"', '"'],   // Double quotes
-    ["'", "'"],   // Single quotes
-    ['`', '`'],   // Backticks (but be careful with code)
+    ['"', '"'], // Double quotes
+    ["'", "'"], // Single quotes
+    ['`', '`'], // Backticks (but be careful with code)
   ];
 
   for (const [openQuote, closeQuote] of quotePairs) {
-    if (processed.charAt(0) === openQuote && processed.charAt(processed.length - 1) === closeQuote) {
+    if (
+      processed.charAt(0) === openQuote &&
+      processed.charAt(processed.length - 1) === closeQuote
+    ) {
       // Check if removal is appropriate
       if (shouldRemoveQuotes(processed, openQuote, closeQuote, contentType)) {
         processed = processed.slice(1, -1);
@@ -4397,7 +4701,12 @@ export function removeUnnecessarySurroundingQuotes(text: string, contentType: 'u
  * Determine if surrounding quotes should be removed
  * Requirements: 2.4
  */
-function shouldRemoveQuotes(text: string, openQuote: string, closeQuote: string, contentType: 'user' | 'assistant' | 'generic'): boolean {
+function shouldRemoveQuotes(
+  text: string,
+  openQuote: string,
+  closeQuote: string,
+  contentType: 'user' | 'assistant' | 'generic'
+): boolean {
   const content = text.slice(1, -1); // Content without surrounding quotes
 
   // Don't remove if content is empty
@@ -4408,9 +4717,12 @@ function shouldRemoveQuotes(text: string, openQuote: string, closeQuote: string,
   // Don't remove backticks if content looks like code
   if (openQuote === '`') {
     // Check for code-like patterns
-    if (/^[a-zA-Z_$][a-zA-Z0-9_$]*\s*[=\(\)\[\]{}]/.test(content) || // Variable/function patterns
+    if (
+      /^[a-zA-Z_$][a-zA-Z0-9_$]*\s*[=\(\)\[\]{}]/.test(content) || // Variable/function patterns
       /[;{}()[\]]/.test(content) || // Code punctuation
-      /^\s*(function|const|let|var|if|for|while)\s/.test(content)) { // Keywords
+      /^\s*(function|const|let|var|if|for|while)\s/.test(content)
+    ) {
+      // Keywords
       return false;
     }
   }
@@ -4426,8 +4738,11 @@ function shouldRemoveQuotes(text: string, openQuote: string, closeQuote: string,
       if (content.includes(openQuote)) {
         // Check if it's double-wrapping: content is entirely wrapped in the same quotes
         const trimmedContent = content.trim();
-        if (trimmedContent.startsWith(openQuote) && trimmedContent.endsWith(closeQuote) &&
-          trimmedContent.length > 2) {
+        if (
+          trimmedContent.startsWith(openQuote) &&
+          trimmedContent.endsWith(closeQuote) &&
+          trimmedContent.length > 2
+        ) {
           // This is double-wrapping like ""Hello world"" - preserve it as intentional emphasis
           return false;
         }
@@ -4477,12 +4792,6 @@ function shouldRemoveQuotes(text: string, openQuote: string, closeQuote: string,
   }
 }
 
-
-
-
-
-
-
 /**
  * User-specific text cleanup with enhanced line break processing
  * Requirements: 2.2, 2.3
@@ -4520,7 +4829,7 @@ function cleanupAssistantText(text: string, preserveMarkdown: boolean = true): s
   cleaned = enhancedQuoteProcessing(cleaned, {
     role: 'assistant',
     aggressiveRemoval: false, // Conservative for assistant messages
-    preserveCodeQuotes: true
+    preserveCodeQuotes: true,
   });
 
   if (!preserveMarkdown) {

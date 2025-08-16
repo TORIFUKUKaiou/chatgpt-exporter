@@ -56,8 +56,8 @@ ChatGPT DOM Parser の改善により、音声入力を活用した思考整理�
 11. WHEN ChatGPTの応答に `<em>斜体</em>` が含まれる THEN システム SHALL それを `*斜体*` に変換する
 12. WHEN ChatGPTの応答に `<i>斜体</i>` が含まれる THEN システム SHALL それを `*斜体*` に変換する
 13. WHEN ChatGPTの応答に `<code>コード</code>` が含まれる THEN システム SHALL それを `` `コード` `` に変換する
-14. WHEN ChatGPTの応答に `<pre><code>コードブロック</code></pre>` が含まれる THEN システム SHALL それを `` ```\nコードブロック\n``` `` に変換する
-15. WHEN ChatGPTの応答に `<pre>コードブロック</pre>` が含まれる THEN システム SHALL それを `` ```\nコードブロック\n``` `` に変換する
+14. WHEN ChatGPTの応答に `<pre><code>コードブロック</code></pre>` が含まれる THEN システム SHALL それを ` ```\nコードブロック\n``` ` に変換する
+15. WHEN ChatGPTの応答に `<pre>コードブロック</pre>` が含まれる THEN システム SHALL それを ` ```\nコードブロック\n``` ` に変換する
 16. WHEN ChatGPTの応答に `<a href="URL">リンクテキスト</a>` が含まれる THEN システム SHALL それを `[リンクテキスト](URL)` に変換する
 17. WHEN ChatGPTの応答に `<blockquote>引用</blockquote>` が含まれる THEN システム SHALL それを `> 引用` に変換する
 18. WHEN ChatGPTの応答に `<br>` または `<br/>` が含まれる THEN システム SHALL それを改行文字 `\n` に変換する
@@ -80,4 +80,3 @@ ChatGPT DOM Parser の改善により、音声入力を活用した思考整理�
 3. WHEN 予期しないDOM構造に遭遇する THEN システム SHALL 構造の詳細をログに記録する
 4. WHEN 正常に動作する THEN システム SHALL 使用された検出方法を統計情報として提供する
 5. WHEN 取りこぼしが発生する THEN システム SHALL どの段階で失敗したかを特定できる情報を提供する
-

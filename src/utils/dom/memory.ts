@@ -11,7 +11,7 @@ export class ConversationMemoryManager {
   static getApproximateMemoryUsage(): number {
     if ('memory' in performance) {
       // @ts-ignore - performance.memory is available in Chrome
-      return (performance.memory.usedJSHeapSize / 1024 / 1024);
+      return performance.memory.usedJSHeapSize / 1024 / 1024;
     }
     return 0;
   }

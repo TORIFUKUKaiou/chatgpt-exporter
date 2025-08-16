@@ -17,10 +17,10 @@ describe('Degration Fix: Strong Tags with Data Attributes', () => {
     global.HTMLElement = dom.window.HTMLElement;
     global.NodeList = dom.window.NodeList;
     global.CSS = {
-      supports: () => true
+      supports: () => true,
     } as any;
     global.performance = {
-      now: () => Date.now()
+      now: () => Date.now(),
     } as any;
   });
 
@@ -45,7 +45,7 @@ describe('Degration Fix: Strong Tags with Data Attributes', () => {
       chatgptContext: true,
       preserveCodeBlocks: true,
       useExistingBacktickHandling: true,
-      enableTableConversion: true
+      enableTableConversion: true,
     });
 
     console.log('=== DEGRATION TEST RESULT ===');
@@ -75,7 +75,7 @@ describe('Degration Fix: Strong Tags with Data Attributes', () => {
     `;
 
     const result = htmlToMarkdown(nestedStrongInput, {
-      chatgptContext: true
+      chatgptContext: true,
     });
 
     console.log('=== NESTED STRONG TEST RESULT ===');
@@ -97,7 +97,7 @@ describe('Degration Fix: Strong Tags with Data Attributes', () => {
 
   test('should handle simple strong tags correctly', () => {
     const simpleStrongInput = `<p>This is <strong>bold text</strong> in a paragraph.</p>`;
-    
+
     const result = htmlToMarkdown(simpleStrongInput);
 
     expect(result).toBe('This is **bold text** in a paragraph.');

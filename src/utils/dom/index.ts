@@ -41,7 +41,7 @@ export {
   decodeHtmlEntities,
   removeUnnecessarySurroundingQuotes,
   detectRoleHeuristically,
-  detectRoleByPosition
+  detectRoleByPosition,
 } from './extraction';
 
 // Import and re-export conversation functions
@@ -50,11 +50,5 @@ export {
   validateChatGPTPage,
   isConversationLoaded,
   getDebugInfo,
-  testSelectorStrategy
+  testSelectorStrategy,
 } from './conversation';
-
-
-
-
-
-

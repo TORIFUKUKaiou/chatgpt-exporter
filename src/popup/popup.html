@@ -1,49 +1,89 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ChatGPT Export Extension</title>
-  <link rel="stylesheet" href="popup.css">
-</head>
-<body>
-  <main id="popup-container" role="main">
-    <header id="header">
-      <h1>ChatGPT Export</h1>
-    </header>
-    
-    <section id="content">
-      <div id="format-selection" role="group" aria-labelledby="format-label">
-        <h2 id="format-label">Export Format</h2>
-        <fieldset class="radio-group">
-          <legend class="visually-hidden">Choose export format</legend>
-          <label class="radio-option">
-            <input type="radio" name="format" value="md" id="format-md" checked aria-describedby="format-md-desc">
-            <span class="radio-label">Markdown (.md)</span>
-            <span id="format-md-desc" class="format-description visually-hidden">Export conversation as Markdown file</span>
-          </label>
-          <label class="radio-option">
-            <input type="radio" name="format" value="json" id="format-json" aria-describedby="format-json-desc">
-            <span class="radio-label">JSON (.json)</span>
-            <span id="format-json-desc" class="format-description visually-hidden">Export conversation as JSON file</span>
-          </label>
-        </fieldset>
-      </div>
-      
-      <div id="actions">
-        <button id="export-btn" type="button" class="primary-btn" aria-describedby="export-status">
-          Export Conversation
-        </button>
-      </div>
-      
-      <div id="status-container">
-        <div id="export-status" class="status-message" role="status" aria-live="polite" aria-atomic="true"></div>
-        <div id="warning-message" class="warning-message" role="status" aria-live="polite" aria-atomic="true"></div>
-        <div id="error-message" class="error-message" role="alert" aria-live="assertive" aria-atomic="true"></div>
-      </div>
-    </section>
-  </main>
-  
-  <script src="popup.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ChatGPT Export Extension</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main id="popup-container" role="main">
+      <header id="header">
+        <h1>ChatGPT Export</h1>
+      </header>
+
+      <section id="content">
+        <div id="format-selection" role="group" aria-labelledby="format-label">
+          <h2 id="format-label">Export Format</h2>
+          <fieldset class="radio-group">
+            <legend class="visually-hidden">Choose export format</legend>
+            <label class="radio-option">
+              <input
+                type="radio"
+                name="format"
+                value="md"
+                id="format-md"
+                checked
+                aria-describedby="format-md-desc"
+              />
+              <span class="radio-label">Markdown (.md)</span>
+              <span id="format-md-desc" class="format-description visually-hidden"
+                >Export conversation as Markdown file</span
+              >
+            </label>
+            <label class="radio-option">
+              <input
+                type="radio"
+                name="format"
+                value="json"
+                id="format-json"
+                aria-describedby="format-json-desc"
+              />
+              <span class="radio-label">JSON (.json)</span>
+              <span id="format-json-desc" class="format-description visually-hidden"
+                >Export conversation as JSON file</span
+              >
+            </label>
+          </fieldset>
+        </div>
+
+        <div id="actions">
+          <button
+            id="export-btn"
+            type="button"
+            class="primary-btn"
+            aria-describedby="export-status"
+          >
+            Export Conversation
+          </button>
+        </div>
+
+        <div id="status-container">
+          <div
+            id="export-status"
+            class="status-message"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          ></div>
+          <div
+            id="warning-message"
+            class="warning-message"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          ></div>
+          <div
+            id="error-message"
+            class="error-message"
+            role="alert"
+            aria-live="assertive"
+            aria-atomic="true"
+          ></div>
+        </div>
+      </section>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
 </html>

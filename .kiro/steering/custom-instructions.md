@@ -3,9 +3,11 @@
 ## 🔥 Mandatory Requirements
 
 ### Rule Compliance
+
 **You MUST read and follow ALL .md files under `.amazonq/rules/` directory.**
 
 These rules contain essential guidelines for:
+
 - Codebase verification procedures
 - Leadership principles
 - Toukon philosophy
@@ -15,9 +17,11 @@ These rules contain essential guidelines for:
 **Failure to follow these rules is unacceptable.**
 
 ### Project Guidelines
+
 **You MUST read and work according to `./AmazonQ.md`.**
 
 This file contains:
+
 - Project overview and collaboration guidelines
 - Development support requirements
 - Technology stack specifications

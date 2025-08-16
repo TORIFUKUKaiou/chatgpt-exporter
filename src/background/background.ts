@@ -7,9 +7,9 @@
 /**
  * Handle extension installation and updates
  */
-chrome.runtime.onInstalled.addListener((details) => {
+chrome.runtime.onInstalled.addListener(details => {
   console.log('ChatGPT Export Extension installed/updated:', details.reason);
-  
+
   if (details.reason === 'install') {
     console.log('Extension installed for the first time');
   } else if (details.reason === 'update') {
@@ -27,9 +27,9 @@ chrome.runtime.onStartup.addListener(() => {
 /**
  * Handle browser action click (fallback for when popup fails to load)
  */
-chrome.action.onClicked.addListener(async (tab) => {
+chrome.action.onClicked.addListener(async tab => {
   console.log('Browser action clicked on tab:', tab.url);
-  
+
   // Check if we're on a valid domain
   if (!tab.url || !tab.url.includes('chatgpt.com')) {
     // Show notification for invalid domain
@@ -38,14 +38,14 @@ chrome.action.onClicked.addListener(async (tab) => {
         type: 'basic',
         iconUrl: 'icon.png',
         title: 'ChatGPT Export Extension',
-        message: 'This extension only works on chatgpt.com. Please navigate to ChatGPT first.'
+        message: 'This extension only works on chatgpt.com. Please navigate to ChatGPT first.',
       });
     } catch (error) {
       console.error('Failed to show notification:', error);
     }
     return;
   }
-  
+
   // If we're on a valid domain but the popup didn't open, there might be an issue
   console.log('Browser action clicked on valid domain - popup should have opened');
 });
@@ -55,21 +55,26 @@ chrome.action.onClicked.addListener(async (tab) => {
  */
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   console.log('Background received message:', message, 'from:', sender);
-  
+
   // Handle cross-component communication if needed
   if (message.action === 'backgroundPing') {
     sendResponse({ success: true, message: 'Background service worker is active' });
     return true;
   }
-  
+
   // Handle error reporting from other components
   if (message.action === 'reportError') {
-    console.error('Error reported from', sender.tab ? 'content script' : 'popup', ':', message.error);
+    console.error(
+      'Error reported from',
+      sender.tab ? 'content script' : 'popup',
+      ':',
+      message.error
+    );
     // Could implement error tracking/reporting here
     sendResponse({ success: true });
     return true;
   }
-  
+
   return false;
 });
 
@@ -81,10 +86,10 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (changeInfo.status !== 'complete' || !tab.url) {
     return;
   }
-  
+
   // Check if we're navigating to/from ChatGPT
   const isChatGPT = tab.url.includes('chatgpt.com');
-  
+
   if (isChatGPT) {
     console.log('Navigated to ChatGPT page:', tab.url);
     // Enable browser action
@@ -99,10 +104,10 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 /**
  * Handle tab activation to update extension state
  */
-chrome.tabs.onActivated.addListener(async (activeInfo) => {
+chrome.tabs.onActivated.addListener(async activeInfo => {
   try {
     const tab = await chrome.tabs.get(activeInfo.tabId);
-    
+
     if (tab.url && tab.url.includes('chatgpt.com')) {
       chrome.action.enable(activeInfo.tabId);
     } else {
@@ -123,14 +128,14 @@ chrome.runtime.onSuspend.addListener(() => {
 /**
  * Global error handler for unhandled errors
  */
-self.addEventListener('error', (event) => {
+self.addEventListener('error', event => {
   console.error('Unhandled error in background script:', event.error);
 });
 
 /**
  * Global handler for unhandled promise rejections
  */
-self.addEventListener('unhandledrejection', (event) => {
+self.addEventListener('unhandledrejection', event => {
   console.error('Unhandled promise rejection in background script:', event.reason);
 });
 

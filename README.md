@@ -75,6 +75,7 @@ npm run package
 ## 🏗️ Architecture & Technology Stack
 
 ### Core Technologies
+
 - **Language**: TypeScript with strict type checking (ES2020 target)
 - **Platform**: Chrome Extension Manifest V3
 - **Build Tool**: esbuild for fast bundling and compilation
@@ -127,6 +128,7 @@ dist/
 ## ✨ Features
 
 ### Core Functionality
+
 - **Markdown Export**: Clean, readable format with proper structure preservation
 - **JSON Export**: Structured data format for programmatic processing
 - **Robust DOM Parsing**: Multiple selector strategies with fallback mechanisms
@@ -134,6 +136,7 @@ dist/
 - **Memory Efficient**: Adaptive batch processing with 50MB memory threshold
 
 ### Advanced Capabilities
+
 - **HTML to Markdown Conversion**: 20+ conversion rules including tables, code blocks, lists
 - **Text Quality Enhancement**: HTML entity processing, whitespace normalization
 - **Selector Strategy System**: Resilient to ChatGPT DOM structure changes
@@ -141,6 +144,7 @@ dist/
 - **Security First**: Minimal permissions, chatgpt.com domain restriction
 
 ### Quality Assurance
+
 - **118 Comprehensive Tests**: Full coverage of parsing, export, and performance
 - **Type Safety**: Strict TypeScript configuration with comprehensive type checking
 - **Performance Benchmarks**: Validated against real-world conversation sizes
@@ -172,12 +176,14 @@ npm run clean            # Remove dist directory
 ## 🔧 Development Guidelines
 
 ### Code Organization Principles
+
 - **Type Safety**: All interfaces defined in `src/types/types.ts`
 - **Utility Functions**: Shared logic in `src/utils/` with comprehensive tests
 - **Path Aliases**: Use `@/` for src root, `@/types/`, `@/utils/` imports
 - **Single Responsibility**: Each module has a focused purpose
 
 ### Chrome Extension Architecture
+
 - **Popup**: User interface for format selection and export triggering
 - **Content Script**: Injected into chatgpt.com pages for DOM access
 - **Background**: Service worker for downloads and storage management
@@ -186,6 +192,7 @@ npm run clean            # Remove dist directory
 ## 🔒 Security & Permissions
 
 The extension requests minimal permissions:
+
 - `activeTab`: Access to the current ChatGPT tab
 - `storage`: Save user preferences
 - `downloads`: Save exported files
@@ -201,6 +208,7 @@ The extension requests minimal permissions:
 ## 🤝 Contributing
 
 This project follows strict quality standards:
+
 1. All code must pass `npm run validate`
 2. Maintain 100% TypeScript strict mode compliance
 3. Add tests for new functionality
