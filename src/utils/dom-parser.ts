@@ -2338,7 +2338,8 @@ function aggressiveTextCleanup(text: string): string {
 /**
  * Extract text content using multiple methods with fallback
  * Implements textContent → innerText → innerHTML processing order
- * Requirements: 2.1, 2.6
+ * Enhanced with markdown conversion integration for assistant messages
+ * Requirements: 2.1, 2.6, 3.1-3.25
  */
 export function extractTextContent(
   element: Element,
@@ -2347,21 +2348,72 @@ export function extractTextContent(
   const startTime = performance.now();
   const originalLength = element.textContent?.length || 0;
 
+  // Enable markdown preservation for assistant messages by default
+  // This integrates with the existing extractAssistantMessage function
+  const shouldPreserveMarkdown = options.preserveMarkdown !== false && 
+    (options.role === 'assistant' || !options.role);
+
+  // Create enhanced options for extraction methods
+  const enhancedOptions: ExtractionOptions = {
+    ...options,
+    preserveMarkdown: shouldPreserveMarkdown,
+    decodeEntities: options.decodeEntities !== false, // Default to true
+    cleanupHtml: options.cleanupHtml !== false // Default to true
+  };
+
+  // Reorder extraction methods based on markdown preservation needs
+  let methodsToTry = [...EXTRACTION_METHODS];
+  
+  // If markdown preservation is enabled, prioritize innerHTML_processed method
+  if (shouldPreserveMarkdown) {
+    methodsToTry = methodsToTry.sort((a, b) => {
+      // Prioritize innerHTML_processed for markdown conversion
+      if (a.name === 'innerHTML_processed') return -1;
+      if (b.name === 'innerHTML_processed') return 1;
+      return a.priority - b.priority;
+    });
+  }
+
   // Try each extraction method in priority order
-  for (const method of EXTRACTION_METHODS) {
+  for (const method of methodsToTry) {
     try {
       DOMParsingLogger.logContentExtraction(
-        'user', // Will be overridden by caller
+        (options.role as 'user' | 'assistant') || 'user', // Default to 'user' if role is not specified
         false, // Will be updated based on success
         method.name,
         0, // Will be updated with content length
         []
       );
 
-      const content = method.extract(element, options);
+      const content = method.extract(element, enhancedOptions);
 
       if (method.validate(content)) {
         let processedContent = content.trim();
+
+        // Apply markdown conversion if enabled and content contains HTML
+        // This avoids conflicts with existing exportToMarkdown function which handles final formatting
+        if (shouldPreserveMarkdown && method.name === 'innerHTML_processed' && 
+            processedContent.includes('<')) {
+          try {
+            const markdownContent = htmlToMarkdown(processedContent, {
+              preserveCodeBlocks: true,
+              useExistingBacktickHandling: true,
+              enableTableConversion: true
+            });
+            
+            // Only use markdown conversion if it produces meaningful content
+            if (markdownContent.trim().length > 0 && 
+                markdownContent.trim() !== processedContent.trim()) {
+              processedContent = markdownContent;
+              
+              // Log successful markdown conversion
+              console.log(`Markdown conversion applied: ${processedContent.length} chars`);
+            }
+          } catch (markdownError) {
+            console.warn('Markdown conversion failed, using original content:', markdownError);
+            // Continue with original content
+          }
+        }
 
         // Enhanced quote processing based on role
         if (options.removeQuotes) {
@@ -2377,7 +2429,7 @@ export function extractTextContent(
 
         // Log successful extraction
         DOMParsingLogger.logContentExtraction(
-          'user', // Will be overridden by caller
+          (options.role as 'user' | 'assistant') || 'user', // Default to 'user' if role is not specified
           true,
           method.name,
           processedContent.length,
@@ -2401,7 +2453,7 @@ export function extractTextContent(
 
       // Log failed extraction
       DOMParsingLogger.logContentExtraction(
-        'user', // Will be overridden by caller
+        (options.role as 'user' | 'assistant') || 'user', // Default to 'user' if role is not specified
         false,
         method.name,
         0,
@@ -3489,81 +3541,108 @@ function extractFromContentElements(elements: NodeListOf<Element> | Element[]): 
   const textParts: string[] = new Array(elementsArray.length);
   let validParts = 0;
 
-  // Pre-compile regex patterns for better performance (existing optimization)
-  const brTagRegex = /<br\s*\/?>/gi;
-  const htmlTagRegex = /<[^>]*>/g;
-  const entityMap = new Map([
-    ['&nbsp;', ' '],
-    ['&amp;', '&'],
-    ['&lt;', '<'],
-    ['&gt;', '>'],
-    ['&quot;', '"'],
-    ['&#39;', "'"],
-    ['&#x27;', "'"],
-    ['&#x2F;', '/']
-  ]);
-
   elementsArray.forEach((element, index) => {
     try {
       let text = '';
 
-      // Handle different element types appropriately
+      // Handle different element types with integrated markdown conversion
       const tagName = element.tagName.toLowerCase();
 
       if (tagName === 'table') {
-        // Convert table to Markdown table format
+        // Use existing table conversion function (already markdown-compatible)
         text = convertTableToMarkdown(element);
-      } else if (['ul', 'ol'].includes(tagName)) {
-        // For lists, extract list items with proper formatting
-        const listItems = element.querySelectorAll('li');
-        const itemTexts: string[] = [];
-
-        listItems.forEach((item, itemIndex) => {
-          let itemText = item.innerHTML;
-          itemText = itemText.replace(brTagRegex, '\n');
-          itemText = itemText.replace(htmlTagRegex, '');
-          itemText = itemText.trim();
-
-          // Clean up entities
-          for (const [entity, replacement] of entityMap) {
-            itemText = itemText.replace(new RegExp(entity, 'g'), replacement);
-          }
-
-          if (itemText) {
-            const prefix = tagName === 'ol' ? `${itemIndex + 1}. ` : '- ';
-            itemTexts.push(prefix + itemText);
-          }
-        });
-
-        text = itemTexts.join('\n');
       } else {
-        // For headings, paragraphs, sections, articles, and other elements, use innerHTML processing
-        text = element.innerHTML;
+        // Use integrated HTML to Markdown conversion for all other elements
+        // This replaces the manual processing with comprehensive markdown conversion
+        try {
+          const elementHtml = element.outerHTML;
+          text = htmlToMarkdown(elementHtml, {
+            preserveCodeBlocks: true,
+            useExistingBacktickHandling: true,
+            enableTableConversion: true
+          });
 
-        // Convert <br> tags to line breaks
-        text = text.replace(brTagRegex, '\n');
+          // If markdown conversion produces empty result, fallback to legacy method
+          if (!text || text.trim().length === 0) {
+            throw new Error('Markdown conversion produced empty result');
+          }
 
-        // Remove HTML tags while preserving content
-        text = text.replace(htmlTagRegex, '');
+          // Clean up any extra whitespace from markdown conversion
+          text = text.trim();
 
-        // Clean up whitespace and decode HTML entities efficiently
-        text = text.trim();
+        } catch (markdownError) {
+          console.warn(`Markdown conversion failed for element ${index}, using fallback:`, markdownError);
+          
+          // Fallback to legacy processing for compatibility
+          if (['ul', 'ol'].includes(tagName)) {
+            // For lists, extract list items with proper formatting
+            const listItems = element.querySelectorAll('li');
+            const itemTexts: string[] = [];
 
-        // Use Map for faster entity replacement (existing optimization)
-        for (const [entity, replacement] of entityMap) {
-          text = text.replace(new RegExp(entity, 'g'), replacement);
-        }
+            listItems.forEach((item, itemIndex) => {
+              let itemText = item.innerHTML;
+              itemText = itemText.replace(/<br\s*\/?>/gi, '\n');
+              itemText = itemText.replace(/<[^>]*>/g, '');
+              itemText = itemText.trim();
 
-        // Add appropriate formatting for headings
-        if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(tagName)) {
-          const level = parseInt(tagName.charAt(1));
-          const prefix = '#'.repeat(level) + ' ';
-          text = prefix + text;
+              // Clean up entities using legacy method
+              const entityMap = new Map([
+                ['&nbsp;', ' '],
+                ['&amp;', '&'],
+                ['&lt;', '<'],
+                ['&gt;', '>'],
+                ['&quot;', '"'],
+                ['&#39;', "'"],
+                ['&#x27;', "'"],
+                ['&#x2F;', '/']
+              ]);
+
+              for (const [entity, replacement] of entityMap) {
+                itemText = itemText.replace(new RegExp(entity, 'g'), replacement);
+              }
+
+              if (itemText) {
+                const prefix = tagName === 'ol' ? `${itemIndex + 1}. ` : '- ';
+                itemTexts.push(prefix + itemText);
+              }
+            });
+
+            text = itemTexts.join('\n');
+          } else {
+            // For other elements, use legacy innerHTML processing
+            text = element.innerHTML;
+            text = text.replace(/<br\s*\/?>/gi, '\n');
+            text = text.replace(/<[^>]*>/g, '');
+            text = text.trim();
+
+            // Legacy entity cleanup
+            const entityMap = new Map([
+              ['&nbsp;', ' '],
+              ['&amp;', '&'],
+              ['&lt;', '<'],
+              ['&gt;', '>'],
+              ['&quot;', '"'],
+              ['&#39;', "'"],
+              ['&#x27;', "'"],
+              ['&#x2F;', '/']
+            ]);
+
+            for (const [entity, replacement] of entityMap) {
+              text = text.replace(new RegExp(entity, 'g'), replacement);
+            }
+
+            // Add appropriate formatting for headings
+            if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(tagName)) {
+              const level = parseInt(tagName.charAt(1));
+              const prefix = '#'.repeat(level) + ' ';
+              text = prefix + text;
+            }
+          }
         }
       }
 
-      if (text) {
-        textParts[validParts] = text;
+      if (text && text.trim()) {
+        textParts[validParts] = text.trim();
         validParts++;
       }
     } catch (error) {

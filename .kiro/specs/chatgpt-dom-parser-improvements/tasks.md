@@ -138,7 +138,7 @@
   - `<br>` / `<br/>` → `\n` の変換を実装
   - _Requirements: 3.16, 3.17, 3.18_
 
-- [ ] 3.7 マークダウン変換の統合とテスト
+- [x] 3.7 マークダウン変換の統合とテスト
   - `extractTextContent` 関数にマークダウン変換機能を統合
   - **既存のextractAssistantMessage関数との統合**
   - **既存のexportToMarkdown関数との競合回避**

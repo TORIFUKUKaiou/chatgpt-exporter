@@ -52,11 +52,11 @@ describe('UL Double Output Fix', () => {
       console.log(`${index}: "${line}"`);
     });
     
-    // Should contain formatted list items only once
-    expect(result).toContain('- タイトルが明快・印象的');
-    expect(result).toContain('- テーマが"トレンド"や"技術者の共感"に直結');
-    expect(result).toContain('- 内容の導入がキャッチー');
-    expect(result).toContain('- Qiitaらしい「実装＋感情」のバランスがある');
+    // Should contain formatted list items only once (with markdown formatting)
+    expect(result).toContain('- **タイトルが明快・印象的**');
+    expect(result).toContain('- **テーマが"トレンド"や"技術者の共感"に直結**');
+    expect(result).toContain('- **内容の導入がキャッチー**');
+    expect(result).toContain('- **Qiitaらしい「実装＋感情」のバランスがある**');
     
     // Should NOT contain duplicate raw content
     const lines = result.split('\n').filter(line => line.trim());
