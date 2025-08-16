@@ -98,7 +98,14 @@ src/
 └── utils/              # Shared utility functions
     ├── storage.ts      # Chrome storage utilities
     ├── export.ts       # Export functionality (Markdown/JSON)
-    ├── dom-parser.ts   # DOM parsing utilities
+    ├── dom/            # Modular DOM parsing utilities
+    │   ├── index.ts        # Public API and re-exports
+    │   ├── types.ts        # DOM-specific type definitions
+    │   ├── selectors.ts    # Selector strategies and DOM queries
+    │   ├── extraction.ts   # Message extraction and parsing logic
+    │   ├── conversation.ts # Conversation-level processing
+    │   ├── monitoring.ts   # Performance monitoring and logging
+    │   └── memory.ts       # Memory management utilities
     └── __tests__/      # Unit tests for utilities
 ```
 
