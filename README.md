@@ -1,69 +1,205 @@
-# ChatGPT Export Extension
+# ChatGPT Export Extension 🔥
 
-A Chrome extension to export ChatGPT conversations in Markdown or JSON format.
+A Chrome extension to export ChatGPT conversations in Markdown or JSON format.  
+Built with **Toukon** (闘魂) philosophy - the unwavering will to overcome oneself and deliver true value.
 
-## Development Setup
+> **Toukon Export** - Not mere data output, but an artistic masterpiece that beautifully preserves users' intellectual property.
+
+## 🎯 For Software Engineers
+
+This extension is designed for developers who understand the value of owning their data and prefer to build from source. No Chrome Web Store distribution - build it yourself, use at your own responsibility.
+
+## 🚀 Quick Start
 
 ### Prerequisites
 
-- Node.js (v22 or higher)
-- npm or yarn
+- **Node.js** v22 or higher
+- **npm** (comes with Node.js)
+- **Chrome** browser with developer mode enabled
 
-### Installation
+### Installation & Build
 
-1. Clone the repository
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
+```bash
+# 1. Clone the repository
+git clone <repository-url>
+cd chatgpt-export-extension
 
-### Development
+# 2. Install dependencies
+npm install
 
-1. Build the extension:
-   ```bash
-   npm run build
-   ```
+# 3. Build the extension
+npm run build
 
-2. For development with auto-rebuild:
-   ```bash
-   npm run dev
-   ```
+# 4. Load in Chrome
+# Open chrome://extensions/
+# Enable "Developer mode" (top right toggle)
+# Click "Load unpacked" and select the `dist/` folder
+```
 
-3. Type checking:
-   ```bash
-   npm run type-check
-   ```
+### Development Workflow
 
-### Loading the Extension
+```bash
+# Development with auto-rebuild (recommended for active development)
+npm run dev
+
+# Type checking (run before commits)
+npm run type-check
+
+# Run tests
+npm run test
+
+# Full validation (type-check + test + build)
+npm run validate
+
+# Create distribution package
+npm run package
+```
+
+### Loading the Extension in Chrome
 
 1. Open Chrome and navigate to `chrome://extensions/`
-2. Enable "Developer mode"
-3. Click "Load unpacked" and select the `dist` folder
+2. Enable **"Developer mode"** (toggle in top right)
+3. Click **"Load unpacked"**
+4. Select the `dist/` folder from your project directory
+5. The extension icon should appear in your Chrome toolbar
 
-## Project Structure
+### Using the Extension
+
+1. Navigate to `https://chatgpt.com/`
+2. Open any conversation
+3. Click the extension icon in the toolbar
+4. Choose your export format (Markdown or JSON)
+5. Click "Export Conversation"
+6. Your conversation will be downloaded automatically
+
+## 🏗️ Architecture & Technology Stack
+
+### Core Technologies
+- **Language**: TypeScript with strict type checking (ES2020 target)
+- **Platform**: Chrome Extension Manifest V3
+- **Build Tool**: esbuild for fast bundling and compilation
+- **Testing**: Vitest with jsdom environment and v8 coverage
+- **Target Domain**: chatgpt.com exclusively
+
+### Project Structure
 
 ```
 src/
-├── types/          # TypeScript type definitions
-├── popup/          # Extension popup interface
-├── content/        # Content script for ChatGPT pages
-├── background/     # Background service worker
-└── utils/          # Utility functions
-    ├── storage.ts  # Chrome storage utilities
-    ├── export.ts   # Export functionality
-    └── dom-parser.ts # DOM parsing utilities
+├── types/              # TypeScript type definitions
+│   └── types.ts        # Core interfaces (ConversationMessage, ExportSettings, etc.)
+├── popup/              # Extension popup interface
+│   ├── popup.html      # Popup UI structure
+│   ├── popup.css       # Popup styling
+│   └── popup.ts        # Popup logic and settings management
+├── content/            # Content script for ChatGPT pages
+│   └── content.ts      # DOM interaction and message handling
+├── background/         # Background service worker
+│   └── background.ts   # Extension lifecycle and API handling
+└── utils/              # Shared utility functions
+    ├── storage.ts      # Chrome storage utilities
+    ├── export.ts       # Export functionality (Markdown/JSON)
+    ├── dom-parser.ts   # DOM parsing utilities
+    └── __tests__/      # Unit tests for utilities
 ```
 
-## Build System
+### Build Output Structure
 
-- **TypeScript**: Strict type checking enabled
-- **esbuild**: Fast bundling and compilation
-- **Target**: ES2020 for modern Chrome support
+```
+dist/
+├── popup/
+│   ├── popup.html
+│   ├── popup.css
+│   └── popup.js
+├── content/
+│   └── content.js
+├── background/
+│   └── background.js
+└── manifest.json
+```
 
-## Features
+## ✨ Features
 
-- Export ChatGPT conversations to Markdown format
-- Export ChatGPT conversations to JSON format
-- 闘魂-inspired design philosophy
-- Works only on chatgpt.com domain
-- Persistent format preferences
+### Core Functionality
+- **Markdown Export**: Clean, readable format with proper structure preservation
+- **JSON Export**: Structured data format for programmatic processing
+- **Robust DOM Parsing**: Multiple selector strategies with fallback mechanisms
+- **Performance Optimized**: Handles large conversations efficiently (<13ms for 100 messages)
+- **Memory Efficient**: Adaptive batch processing with 50MB memory threshold
+
+### Advanced Capabilities
+- **HTML to Markdown Conversion**: 20+ conversion rules including tables, code blocks, lists
+- **Text Quality Enhancement**: HTML entity processing, whitespace normalization
+- **Selector Strategy System**: Resilient to ChatGPT DOM structure changes
+- **Persistent Settings**: User preferences stored via Chrome storage API
+- **Security First**: Minimal permissions, chatgpt.com domain restriction
+
+### Quality Assurance
+- **118 Comprehensive Tests**: Full coverage of parsing, export, and performance
+- **Type Safety**: Strict TypeScript configuration with comprehensive type checking
+- **Performance Benchmarks**: Validated against real-world conversation sizes
+- **Error Handling**: Graceful degradation with detailed logging
+
+## 🛠️ Available Commands
+
+```bash
+# Development
+npm run dev              # Watch mode with auto-rebuild
+npm run build:dev        # Development build
+npm run build            # Production build
+
+# Testing
+npm run test             # Run tests once
+npm run test:watch       # Watch mode testing
+npm run test:coverage    # Generate coverage report
+
+# Quality Assurance
+npm run type-check       # TypeScript type checking
+npm run validate         # Full validation (type-check + test + build)
+
+# Packaging
+npm run package          # Clean, build, and package extension
+npm run analyze          # Build analysis and optimization report
+npm run clean            # Remove dist directory
+```
+
+## 🔧 Development Guidelines
+
+### Code Organization Principles
+- **Type Safety**: All interfaces defined in `src/types/types.ts`
+- **Utility Functions**: Shared logic in `src/utils/` with comprehensive tests
+- **Path Aliases**: Use `@/` for src root, `@/types/`, `@/utils/` imports
+- **Single Responsibility**: Each module has a focused purpose
+
+### Chrome Extension Architecture
+- **Popup**: User interface for format selection and export triggering
+- **Content Script**: Injected into chatgpt.com pages for DOM access
+- **Background**: Service worker for downloads and storage management
+- **Message Passing**: Communication between popup, content, and background scripts
+
+## 🔒 Security & Permissions
+
+The extension requests minimal permissions:
+- `activeTab`: Access to the current ChatGPT tab
+- `storage`: Save user preferences
+- `downloads`: Save exported files
+- `notifications`: User feedback
+- `host_permissions`: Limited to `https://chatgpt.com/*`
+
+## 🎨 Design Philosophy
+
+**"Toukon Export"** embodies the philosophy of 闘魂 (Toukon) - the unwavering will to overcome oneself and deliver true value. This isn't just a data export tool; it's an artistic masterpiece that beautifully preserves users' intellectual property.
+
+> **Toukon (闘魂)**: The unwavering will to overcome oneself, and to polish one's soul through struggle—not against others, but against the weakness within.
+
+## 🤝 Contributing
+
+This project follows strict quality standards:
+1. All code must pass `npm run validate`
+2. Maintain 100% TypeScript strict mode compliance
+3. Add tests for new functionality
+4. Follow existing code organization patterns
+5. Respect the Toukon philosophy in implementation
+
+## 📄 License
+
+MIT License - Build, modify, and use at your own responsibility.
