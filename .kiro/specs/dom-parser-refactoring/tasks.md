@@ -156,21 +156,21 @@ Each task is complete only when ALL pass:
 - All conversation-level processing functions
 
 **Steps**:
-- [ ] Create `src/utils/dom/conversation.ts`
-- [ ] Copy conversation functions from `index.ts`
-- [ ] Add necessary imports to `conversation.ts`
-- [ ] Remove copied content from `index.ts`
-- [ ] Add `import` statements to `index.ts` for used functions
-- [ ] Run validation commands
+- [x] Create `src/utils/dom/conversation.ts`
+- [x] Copy conversation functions from `index.ts`
+- [x] Add necessary imports to `conversation.ts`
+- [x] Remove copied content from `index.ts`
+- [x] Add `import` statements to `index.ts` for used functions
+- [x] Run validation commands
 
 **Files Modified**:
-- [ ] `src/utils/dom/conversation.ts` (new)
-- [ ] `src/utils/dom/index.ts` (remove conversation, add imports)
+- [x] `src/utils/dom/conversation.ts` (new)
+- [x] `src/utils/dom/index.ts` (remove conversation, add imports)
 
 **Validation**:
-- [ ] ✅ `npm run type-check`
-- [ ] ✅ `npm run test`
-- [ ] ✅ `npm run build`
+- [x] ✅ `npm run type-check`
+- [x] ✅ `npm run test`
+- [x] ✅ `npm run build`
 
 **Expected Duration**: 2 hours
 
