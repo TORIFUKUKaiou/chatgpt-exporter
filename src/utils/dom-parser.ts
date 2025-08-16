@@ -596,9 +596,9 @@ const MARKDOWN_CONVERSION_RULES: MarkdownConversionRule[] = [
   },
 
   // Basic HTML tags cleanup - Requirements: 3.1-3.25
-  { name: 'paragraph_tags', pattern: /<p[^>]*>(.*?)<\/p>/gi, replacement: '$1', priority: 21 },
-  { name: 'div_tags', pattern: /<div[^>]*>(.*?)<\/div>/gi, replacement: '$1', priority: 22 },
-  { name: 'span_tags', pattern: /<span[^>]*>(.*?)<\/span>/gi, replacement: '$1', priority: 23 }
+  { name: 'paragraph_tags', pattern: /<p[^>]*>(.*?)<\/p>/gis, replacement: '$1', priority: 21 },
+  { name: 'div_tags', pattern: /<div[^>]*>(.*?)<\/div>/gis, replacement: '$1', priority: 22 },
+  { name: 'span_tags', pattern: /<span[^>]*>(.*?)<\/span>/gis, replacement: '$1', priority: 23 }
 ];
 
 /**
@@ -819,6 +819,7 @@ export function htmlToMarkdown(html: string, options: {
   preserveCodeBlocks?: boolean;
   useExistingBacktickHandling?: boolean;
   enableTableConversion?: boolean;
+  chatgptContext?: boolean;
 } = {}): string {
   // Input validation and error handling
   if (!html || typeof html !== 'string') {
@@ -888,7 +889,9 @@ export function htmlToMarkdown(html: string, options: {
     markdown = markdown.trim();
 
     // Step 6: Final cleanup and normalization
-    markdown = finalizeMarkdownConversion(markdown);
+    markdown = finalizeMarkdownConversion(markdown, 
+      options.chatgptContext !== undefined ? { chatgptContext: options.chatgptContext } : {}
+    );
 
     return markdown;
 
@@ -1204,8 +1207,17 @@ function fallbackTableConversion(tableContent: string): string {
  * Final cleanup and normalization of converted Markdown
  * Requirements: 3.1-3.25 - Final processing and cleanup
  */
-function finalizeMarkdownConversion(markdown: string): string {
+function finalizeMarkdownConversion(markdown: string, options: {
+  chatgptContext?: boolean;
+} = {}): string {
   let finalized = markdown;
+
+  // Special handling for ChatGPT content: convert single line breaks to spaces
+  // This addresses the specific issue where <br> tags in ChatGPT content should not create line breaks
+  if (options.chatgptContext) {
+    // This is ChatGPT content, convert single line breaks to spaces for continuous text
+    finalized = finalized.replace(/(?<!\n)\n(?!\n)/g, '');
+  }
 
   // Remove excessive whitespace but preserve list structure
   finalized = finalized.replace(/\n{3,}/g, '\n\n'); // Limit consecutive newlines
@@ -2576,7 +2588,8 @@ export function extractTextContent(
             const markdownContent = htmlToMarkdown(processedContent, {
               preserveCodeBlocks: true,
               useExistingBacktickHandling: true,
-              enableTableConversion: true
+              enableTableConversion: true,
+              chatgptContext: true
             });
             
             // Only use markdown conversion if it produces meaningful content
