@@ -100,7 +100,7 @@
   - テキスト品質の大幅向上を実現
   - _Requirements: 3.1-3.25_
 
-- [ ] 3.1 HTMLからマークダウンへの変換関数の基盤実装
+- [x] 3.1 HTMLからマークダウンへの変換関数の基盤実装
   - `htmlToMarkdown` 関数を実装してHTML文字列をマークダウンに変換
   - **既存のdetermineBacktickCount, findMaxConsecutiveBackticks関数との統合**
   - **既存のコードブロック保護機能を維持**

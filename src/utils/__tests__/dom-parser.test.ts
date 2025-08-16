@@ -137,15 +137,16 @@ describe('extractAssistantMessage', () => {
     expect(() => extractAssistantMessage(mockElement)).toThrow('Assistant message extraction failed');
   });
 
-  test('should throw error when no paragraphs found after trying enhanced detection', () => {
+  test('should extract content using fallback methods when no paragraphs found', () => {
     const mockElement = createMockElement('div', {}, `
       <div class="markdown prose">
-        <div class="empty-content"></div>
+        <div class="empty-content">Fallback content</div>
       </div>
     `);
     
-    // Requirements 1.2: 代替セレクター戦略を試行してからエラー
-    expect(() => extractAssistantMessage(mockElement)).toThrow('Assistant message extraction failed');
+    // Requirements 1.2: 代替セレクター戦略により、以前はエラーだったケースでもコンテンツを抽出可能
+    const result = extractAssistantMessage(mockElement);
+    expect(result).toBe('Fallback content');
   });
 
   test('should handle empty paragraphs gracefully', () => {

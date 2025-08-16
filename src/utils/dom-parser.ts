@@ -5,6 +5,7 @@
  */
 
 import { ConversationMessage } from '../types/types';
+import { findMaxConsecutiveBackticks } from './export';
 
 /**
  * Selector strategy interface for DOM structure change resilience
@@ -158,7 +159,7 @@ const SELECTORS = {
   messageElements: '[data-message-author-role]',
   userMessages: '[data-message-author-role="user"]',
   assistantMessages: '[data-message-author-role="assistant"]',
-  
+
   // Content extraction selectors
   userContent: '.whitespace-pre-wrap',
   assistantContent: '.markdown.prose p[data-start]',
@@ -177,7 +178,7 @@ export function trySelectors(selectors: string[], context: Document | Element = 
         console.warn(`Skipping :has() selector due to browser incompatibility: ${selector}`);
         continue;
       }
-      
+
       const element = context.querySelector(selector);
       if (element) {
         return element;
@@ -202,7 +203,7 @@ export function trySelectorsAll(selectors: string[], context: Document | Element
         console.warn(`Skipping :has() selector due to browser incompatibility: ${selector}`);
         continue;
       }
-      
+
       const elements = context.querySelectorAll(selector);
       if (elements.length > 0) {
         return elements;
@@ -223,13 +224,13 @@ export function trySelectorsAll(selectors: string[], context: Document | Element
 export function trySelector(strategy: SelectorStrategy, context: Document | Element = document): SelectorResult {
   const startTime = performance.now();
   ConversationPerformanceMonitor.start(`selector_strategy_${strategy.name}`);
-  
+
   try {
     // Try to find message elements using the strategy
     const elements = trySelectorsAll(strategy.selectors.messageElements, context);
     const endTime = performance.now();
     const duration = endTime - startTime;
-    
+
     const result: SelectorResult = {
       strategy: strategy.name,
       elements: elements,
@@ -239,9 +240,9 @@ export function trySelector(strategy: SelectorStrategy, context: Document | Elem
         elementCount: elements ? elements.length : 0
       }
     };
-    
+
     ConversationPerformanceMonitor.end(`selector_strategy_${strategy.name}`);
-    
+
     // Log selector strategy success/failure with DOMParsingLogger
     // Requirements: 1.5, 1.6
     DOMParsingLogger.logSelectorStrategy(
@@ -251,20 +252,20 @@ export function trySelector(strategy: SelectorStrategy, context: Document | Elem
       duration,
       result.success ? [] : ['No elements found with strategy selectors']
     );
-    
+
     if (result.success) {
       console.log(`Selector strategy '${strategy.name}' succeeded: found ${result.performanceMetrics.elementCount} elements in ${duration.toFixed(2)}ms`);
     } else {
       console.warn(`Selector strategy '${strategy.name}' failed: no elements found in ${duration.toFixed(2)}ms`);
     }
-    
+
     return result;
   } catch (error) {
     const endTime = performance.now();
     const duration = endTime - startTime;
-    
+
     ConversationPerformanceMonitor.end(`selector_strategy_${strategy.name}`);
-    
+
     // Log selector strategy error with DOMParsingLogger
     // Requirements: 1.5, 1.6
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -275,9 +276,9 @@ export function trySelector(strategy: SelectorStrategy, context: Document | Elem
       duration,
       [errorMessage]
     );
-    
+
     console.error(`Selector strategy '${strategy.name}' error:`, error);
-    
+
     return {
       strategy: strategy.name,
       elements: null,
@@ -297,22 +298,22 @@ export function trySelector(strategy: SelectorStrategy, context: Document | Elem
  */
 export function tryAllSelectorStrategies(context: Document | Element = document): SelectorResult {
   ConversationPerformanceMonitor.start('all_selector_strategies');
-  
+
   // Sort strategies by priority (lower number = higher priority)
   const sortedStrategies = [...SELECTOR_STRATEGIES].sort((a, b) => a.priority - b.priority);
-  
+
   for (const strategy of sortedStrategies) {
     const result = trySelector(strategy, context);
-    
+
     if (result.success) {
       ConversationPerformanceMonitor.end('all_selector_strategies');
       console.log(`Successfully found elements using strategy: ${strategy.name}`);
       return result;
     }
   }
-  
+
   ConversationPerformanceMonitor.end('all_selector_strategies');
-  
+
   // Return failure result with attempted strategies info
   const failedResult: SelectorResult = {
     strategy: 'all_failed',
@@ -323,12 +324,12 @@ export function tryAllSelectorStrategies(context: Document | Element = document)
       elementCount: 0
     }
   };
-  
+
   console.error('All selector strategies failed', {
     attemptedStrategies: sortedStrategies.map(s => s.name),
     performanceMetrics: ConversationPerformanceMonitor.getMetrics()
   });
-  
+
   return failedResult;
 }
 
@@ -415,13 +416,22 @@ const EXTRACTION_METHODS: ExtractionMethod[] = [
     priority: 3,
     extract: (element: Element, options?: ExtractionOptions) => {
       let content = element.innerHTML || '';
-      
-      // Convert <br> tags to line breaks
-      content = content.replace(/<br\s*\/?>/gi, '\n');
-      
-      // Remove HTML tags while preserving content
-      content = content.replace(/<[^>]*>/g, '');
-      
+
+      // If preserveMarkdown is enabled, use HTML to Markdown conversion
+      if (options?.preserveMarkdown) {
+        content = htmlToMarkdown(content, {
+          preserveCodeBlocks: true,
+          useExistingBacktickHandling: true,
+          enableTableConversion: true
+        });
+      } else {
+        // Convert <br> tags to line breaks
+        content = content.replace(/<br\s*\/?>/gi, '\n');
+
+        // Remove HTML tags while preserving content
+        content = content.replace(/<[^>]*>/g, '');
+      }
+
       if (options?.decodeEntities) {
         content = enhancedTextCleanup(content, {
           ...(options.role && { role: options.role }),
@@ -429,7 +439,7 @@ const EXTRACTION_METHODS: ExtractionMethod[] = [
           aggressiveCleanup: true // More aggressive for innerHTML
         });
       }
-      
+
       return content;
     },
     validate: (content: string) => content.trim().length > 0
@@ -452,12 +462,12 @@ function decodeBasicHtmlEntities(text: string): string {
     ['&#x27;', "'"],
     ['&#x2F;', '/']
   ]);
-  
+
   let decoded = text;
   for (const [entity, replacement] of entityMap) {
     decoded = decoded.replace(new RegExp(entity, 'g'), replacement);
   }
-  
+
   return decoded;
 }
 
@@ -476,14 +486,14 @@ export function cleanupText(text: string, options: {
   if (!text || typeof text !== 'string') {
     return '';
   }
-  
+
   let cleaned = text;
-  
+
   // Comprehensive HTML entity decoding
   if (options.decodeEntities !== false) { // Default to true
     cleaned = decodeHtmlEntities(cleaned);
   }
-  
+
   // Advanced whitespace and line break processing
   if (!options.preserveWhitespace) {
     cleaned = processWhitespaceAndLineBreaks(cleaned, {
@@ -492,8 +502,359 @@ export function cleanupText(text: string, options: {
       removeExtraSpaces: options.removeExtraSpaces !== false // Default to true
     });
   }
-  
+
   return cleaned;
+}
+
+/**
+ * Markdown conversion rule interface for HTML to Markdown transformation
+ * Requirements: 3.1-3.6, 3.19, 3.20, 3.21-3.25
+ */
+export interface MarkdownConversionRule {
+  name: string;
+  pattern: RegExp;
+  replacement: string | ((match: string, ...groups: string[]) => string);
+  priority: number;
+}
+
+/**
+ * HTML to Markdown conversion rules for ChatGPT content
+ * Implements 20 conversion rules as specified in requirements
+ * Integrates with existing backtick handling and code block protection
+ * Requirements: 3.1-3.6, 3.19, 3.20, 3.21-3.25
+ */
+const MARKDOWN_CONVERSION_RULES: MarkdownConversionRule[] = [
+  // Headers (h1-h6) - Requirements: 3.1-3.6
+  { name: 'h1', pattern: /<h1[^>]*>(.*?)<\/h1>/gi, replacement: '# $1', priority: 1 },
+  { name: 'h2', pattern: /<h2[^>]*>(.*?)<\/h2>/gi, replacement: '## $1', priority: 2 },
+  { name: 'h3', pattern: /<h3[^>]*>(.*?)<\/h3>/gi, replacement: '### $1', priority: 3 },
+  { name: 'h4', pattern: /<h4[^>]*>(.*?)<\/h4>/gi, replacement: '#### $1', priority: 4 },
+  { name: 'h5', pattern: /<h5[^>]*>(.*?)<\/h5>/gi, replacement: '##### $1', priority: 5 },
+  { name: 'h6', pattern: /<h6[^>]*>(.*?)<\/h6>/gi, replacement: '###### $1', priority: 6 },
+
+  // Emphasis and strong - Requirements: 3.9-3.12
+  { name: 'strong', pattern: /<strong[^>]*>(.*?)<\/strong>/gi, replacement: '**$1**', priority: 7 },
+  { name: 'b', pattern: /<b[^>]*>(.*?)<\/b>/gi, replacement: '**$1**', priority: 8 },
+  { name: 'em', pattern: /<em[^>]*>(.*?)<\/em>/gi, replacement: '*$1*', priority: 9 },
+  { name: 'i', pattern: /<i[^>]*>(.*?)<\/i>/gi, replacement: '*$1*', priority: 10 },
+
+  // Code elements - Requirements: 3.13-3.15
+  { name: 'inline_code', pattern: /<code[^>]*>(.*?)<\/code>/gi, replacement: '`$1`', priority: 11 },
+  {
+    name: 'pre_code_block', pattern: /<pre[^>]*><code[^>]*>(.*?)<\/code><\/pre>/gis, replacement: (match, content) => {
+      // Use existing backtick handling for code blocks
+      try {
+        const backtickCount = Math.max(4, findMaxConsecutiveBackticks(content) + 1);
+        const backticks = '`'.repeat(backtickCount);
+        return `${backticks}\n${content}\n${backticks}`;
+      } catch (error) {
+        console.warn('Error in pre_code_block conversion:', error);
+        return `\`\`\`\`\n${content}\n\`\`\`\``;
+      }
+    }, priority: 12
+  },
+  {
+    name: 'pre_block', pattern: /<pre[^>]*>(.*?)<\/pre>/gis, replacement: (match, content) => {
+      // Use existing backtick handling for code blocks
+      try {
+        const backtickCount = Math.max(4, findMaxConsecutiveBackticks(content) + 1);
+        const backticks = '`'.repeat(backtickCount);
+        return `${backticks}\n${content}\n${backticks}`;
+      } catch (error) {
+        console.warn('Error in pre_block conversion:', error);
+        return `\`\`\`\`\n${content}\n\`\`\`\``;
+      }
+    }, priority: 13
+  },
+
+  // Links, quotes, and line breaks - Requirements: 3.16-3.18
+  { name: 'links', pattern: /<a[^>]*href=["']([^"']*)["'][^>]*>(.*?)<\/a>/gi, replacement: '[$2]($1)', priority: 14 },
+  { name: 'blockquote', pattern: /<blockquote[^>]*>(.*?)<\/blockquote>/gi, replacement: '> $1', priority: 15 },
+  { name: 'line_breaks', pattern: /<br\s*\/?>/gi, replacement: '\n', priority: 16 },
+
+  // Lists - Requirements: 3.7-3.8 (Process nested lists first)
+  {
+    name: 'nested_unordered_list', pattern: /<li[^>]*>(.*?)<ul[^>]*>(.*?)<\/ul>(.*?)<\/li>/gi, replacement: (match, beforeList, listContent, afterList) => {
+      const processedList = listContent.replace(/<li[^>]*>(.*?)<\/li>/gi, (liMatch, liContent) => {
+        return `  - ${liContent.trim()}\n`;
+      });
+      return `- ${beforeList.trim()}\n${processedList}${afterList.trim() ? `- ${afterList.trim()}\n` : ''}`;
+    }, priority: 16
+  },
+  {
+    name: 'ordered_list', pattern: /<ol[^>]*>(.*?)<\/ol>/gi, replacement: (match, content) => {
+      let counter = 1;
+      return content.replace(/<li[^>]*>(.*?)<\/li>/gi, (liMatch, liContent) => {
+        // Handle empty list items and nested content
+        const trimmedContent = liContent.trim();
+        return `${counter++}. ${trimmedContent}\n`;
+      });
+    }, priority: 17
+  },
+  {
+    name: 'unordered_list', pattern: /<ul[^>]*>(.*?)<\/ul>/gi, replacement: (match, content) => {
+      return content.replace(/<li[^>]*>(.*?)<\/li>/gi, (liMatch, liContent) => {
+        // Handle empty list items and nested content
+        const trimmedContent = liContent.trim();
+        return `- ${trimmedContent}\n`;
+      });
+    }, priority: 18
+  },
+
+  // HTML entities - Requirements: 3.19-3.20
+  { name: 'nbsp_entity', pattern: /&nbsp;/gi, replacement: ' ', priority: 19 },
+  {
+    name: 'common_entities', pattern: /&(amp|lt|gt|quot|#39|#x27|#x2F);/gi, replacement: (match, entity) => {
+      const entityMap: Record<string, string> = {
+        'amp': '&', 'lt': '<', 'gt': '>', 'quot': '"', '#39': "'", '#x27': "'", '#x2F': '/'
+      };
+      return entityMap[entity] || match;
+    }, priority: 20
+  },
+
+  // Basic HTML tags cleanup - Requirements: 3.1-3.25
+  { name: 'paragraph_tags', pattern: /<p[^>]*>(.*?)<\/p>/gi, replacement: '$1', priority: 21 },
+  { name: 'div_tags', pattern: /<div[^>]*>(.*?)<\/div>/gi, replacement: '$1', priority: 22 },
+  { name: 'span_tags', pattern: /<span[^>]*>(.*?)<\/span>/gi, replacement: '$1', priority: 23 }
+];
+
+/**
+ * Convert HTML string to Markdown format with comprehensive rule support
+ * Integrates with existing determineBacktickCount and findMaxConsecutiveBackticks functions
+ * Maintains existing code block protection functionality
+ * Requirements: 3.1-3.6, 3.19, 3.20, 3.21-3.25
+ * 
+ * @param html - HTML string to convert to Markdown
+ * @param options - Conversion options
+ * @returns Converted Markdown string
+ */
+export function htmlToMarkdown(html: string, options: {
+  preserveCodeBlocks?: boolean;
+  useExistingBacktickHandling?: boolean;
+  enableTableConversion?: boolean;
+} = {}): string {
+  // Input validation and error handling
+  if (!html || typeof html !== 'string') {
+    return '';
+  }
+
+  // Handle empty or whitespace-only input
+  if (html.trim() === '') {
+    return '';
+  }
+
+  try {
+    let markdown = html;
+
+    // Step 1: Preserve existing code blocks if requested (default: true)
+    const codeBlockPlaceholders: Map<string, string> = new Map();
+    if (options.preserveCodeBlocks !== false) {
+      markdown = preserveExistingCodeBlocks(markdown, codeBlockPlaceholders);
+    }
+
+    // Step 2: Apply conversion rules in priority order
+    const sortedRules = [...MARKDOWN_CONVERSION_RULES].sort((a, b) => a.priority - b.priority);
+
+    for (const rule of sortedRules) {
+      try {
+        if (typeof rule.replacement === 'string') {
+          markdown = markdown.replace(rule.pattern, rule.replacement);
+        } else {
+          markdown = markdown.replace(rule.pattern, rule.replacement);
+        }
+      } catch (error) {
+        console.warn(`Markdown conversion rule '${rule.name}' failed:`, error);
+        // Continue with other rules
+      }
+    }
+
+    // Step 2.5: Apply HTML entity conversion after other rules to ensure proper processing
+    // First decode common entities
+    markdown = markdown.replace(/&(amp|lt|gt|quot|#39|#x27|#x2F);/gi, (match, entity) => {
+      const entityMap: Record<string, string> = {
+        'amp': '&', 'lt': '<', 'gt': '>', 'quot': '"', '#39': "'", '#x27': "'", '#x2F': '/'
+      };
+      return entityMap[entity] || match;
+    });
+
+    // Then handle &nbsp; (after other entities to avoid conflicts)
+    markdown = markdown.replace(/&nbsp;/gi, ' ');
+
+    // Step 3: Handle table conversion if enabled (Requirements: 3.21-3.25)
+    if (options.enableTableConversion !== false) {
+      markdown = convertTablesToMarkdown(markdown);
+    }
+
+    // Step 4: Restore preserved code blocks
+    if (options.preserveCodeBlocks !== false) {
+      markdown = restorePreservedCodeBlocks(markdown, codeBlockPlaceholders);
+    }
+
+    // Step 5: Final cleanup and normalization
+    markdown = finalizeMarkdownConversion(markdown);
+
+    return markdown;
+
+  } catch (error) {
+    console.error('HTML to Markdown conversion failed:', error);
+
+    // Fallback: return cleaned HTML with basic tag removal
+    try {
+      return html.replace(/<[^>]*>/g, '').trim();
+    } catch (fallbackError) {
+      console.error('Fallback conversion also failed:', fallbackError);
+      return html; // Return original if all else fails
+    }
+  }
+}
+
+/**
+ * Preserve existing code blocks during conversion to prevent double-processing
+ * Requirements: 3.19, 3.20 - Integration with existing code block protection
+ */
+function preserveExistingCodeBlocks(html: string, placeholders: Map<string, string>): string {
+  let preserved = html;
+  let placeholderIndex = 0;
+
+  // Preserve existing markdown code blocks (```...```)
+  preserved = preserved.replace(/```[\s\S]*?```/g, (match) => {
+    const placeholder = `__CODE_BLOCK_PLACEHOLDER_${placeholderIndex++}__`;
+    placeholders.set(placeholder, match);
+    return placeholder;
+  });
+
+  // Preserve inline code (`...`)
+  preserved = preserved.replace(/`[^`]+`/g, (match) => {
+    const placeholder = `__INLINE_CODE_PLACEHOLDER_${placeholderIndex++}__`;
+    placeholders.set(placeholder, match);
+    return placeholder;
+  });
+
+  return preserved;
+}
+
+/**
+ * Restore preserved code blocks after conversion
+ * Requirements: 3.19, 3.20 - Integration with existing code block protection
+ */
+function restorePreservedCodeBlocks(markdown: string, placeholders: Map<string, string>): string {
+  let restored = markdown;
+
+  for (const [placeholder, original] of placeholders) {
+    restored = restored.replace(placeholder, original);
+  }
+
+  return restored;
+}
+
+/**
+ * Convert HTML tables to Markdown table format
+ * Requirements: 3.21-3.25 - Table conversion support
+ */
+function convertTablesToMarkdown(html: string): string {
+  return html.replace(/<table[^>]*>([\s\S]*?)<\/table>/gi, (match, tableContent) => {
+    try {
+      // Extract table rows
+      const rows: string[][] = [];
+      let isHeaderRow = true;
+
+      // Process table rows
+      tableContent.replace(/<tr[^>]*>([\s\S]*?)<\/tr>/gi, (rowMatch: string, rowContent: string) => {
+        const cells: string[] = [];
+
+        // Extract cells (th or td)
+        rowContent.replace(/<(th|td)[^>]*>([\s\S]*?)<\/\1>/gi, (cellMatch: string, cellType: string, cellContent: string) => {
+          // Clean cell content
+          let cleanContent = cellContent
+            .replace(/<br\s*\/?>/gi, ' ') // Convert line breaks to spaces in tables
+            .replace(/\n/g, ' ') // Convert newlines to spaces in tables
+            .replace(/<[^>]*>/g, '') // Remove HTML tags
+            .replace(/\|/g, '\\|') // Escape pipe characters
+            .replace(/\s+/g, ' ') // Normalize whitespace
+            .trim();
+
+          // Decode HTML entities
+          cleanContent = cleanContent
+            .replace(/&nbsp;/g, ' ')
+            .replace(/&amp;/g, '&')
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>')
+            .replace(/&quot;/g, '"');
+
+          cells.push(cleanContent || ' '); // Ensure non-empty cells
+          return cellMatch;
+        });
+
+        if (cells.length > 0) {
+          rows.push(cells);
+        }
+
+        return rowMatch;
+      });
+
+      if (rows.length === 0) {
+        return match; // Return original if no rows found
+      }
+
+      // Generate Markdown table
+      let markdownTable = '';
+
+      // Add header row
+      if (rows.length > 0 && rows[0]) {
+        markdownTable += '| ' + rows[0].join(' | ') + ' |\n';
+
+        // Add separator row
+        const separators = rows[0].map(() => '---');
+        markdownTable += '| ' + separators.join(' | ') + ' |\n';
+
+        // Add data rows
+        for (let i = 1; i < rows.length; i++) {
+          const row = rows[i];
+          if (row) {
+            markdownTable += '| ' + row.join(' | ') + ' |\n';
+          }
+        }
+      }
+
+      return '\n' + markdownTable + '\n';
+
+    } catch (error) {
+      console.warn('Table conversion failed:', error);
+      return match; // Return original table HTML if conversion fails
+    }
+  });
+}
+
+/**
+ * Final cleanup and normalization of converted Markdown
+ * Requirements: 3.1-3.25 - Final processing and cleanup
+ */
+function finalizeMarkdownConversion(markdown: string): string {
+  let finalized = markdown;
+
+  // Remove excessive whitespace but preserve list structure
+  finalized = finalized.replace(/\n{3,}/g, '\n\n'); // Limit consecutive newlines
+  finalized = finalized.replace(/[ \t]+$/gm, ''); // Remove trailing spaces
+
+  // Normalize list formatting
+  finalized = finalized.replace(/^(\d+\.)\s*/gm, '$1 '); // Ensure space after list numbers
+  finalized = finalized.replace(/^(-)\s*/gm, '$1 '); // Ensure space after list bullets
+
+  // Clean up header formatting
+  finalized = finalized.replace(/^(#{1,6})\s*/gm, '$1 '); // Ensure space after header hashes
+
+  // Clean up blockquote formatting
+  finalized = finalized.replace(/^(>)\s*/gm, '$1 '); // Ensure space after blockquote marker
+
+  // Don't trim if it ends with list items (preserve trailing newlines for lists)
+  if (finalized.match(/\n\d+\.\s.*\n$/) || finalized.match(/\n-\s.*\n$/)) {
+    return finalized;
+  }
+
+  // Final trim for other content
+  finalized = finalized.trim();
+
+  return finalized;
 }
 
 /**
@@ -514,17 +875,17 @@ export function processWhitespaceAndLineBreaks(text: string, options: {
   if (!text || typeof text !== 'string') {
     return '';
   }
-  
+
   let processed = text;
-  
+
   // Step 1: Normalize line breaks (convert all to \n)
   if (options.normalizeLineBreaks !== false) {
     processed = normalizeLineBreaks(processed);
   }
-  
+
   // Step 2: Convert HTML <br> tags to line breaks with intelligent spacing
   processed = convertHtmlLineBreaks(processed);
-  
+
   // Step 3: Process intentional line breaks vs accidental ones
   if (options.preserveLineBreaks !== false) {
     processed = preserveIntentionalLineBreaks(processed, {
@@ -533,7 +894,7 @@ export function processWhitespaceAndLineBreaks(text: string, options: {
       ...(options.hasMarkdown !== undefined && { hasMarkdown: options.hasMarkdown })
     });
   }
-  
+
   // Step 4: Handle spaces and tabs with context awareness
   if (options.removeExtraSpaces !== false) {
     processed = processSpaces(processed, {
@@ -542,10 +903,10 @@ export function processWhitespaceAndLineBreaks(text: string, options: {
       ...(options.hasCodeBlocks !== undefined && { hasCodeBlocks: options.hasCodeBlocks })
     });
   }
-  
+
   // Step 5: Final cleanup and validation
   processed = finalizeWhitespaceProcessing(processed, options);
-  
+
   return processed;
 }
 
@@ -556,13 +917,13 @@ export function processWhitespaceAndLineBreaks(text: string, options: {
 export function normalizeLineBreaks(text: string): string {
   // Convert Windows line breaks (\r\n) to Unix (\n)
   let normalized = text.replace(/\r\n/g, '\n');
-  
+
   // Convert Mac line breaks (\r) to Unix (\n)
   normalized = normalized.replace(/\r/g, '\n');
-  
+
   // Convert HTML line breaks to actual line breaks
   normalized = convertHtmlLineBreaks(normalized);
-  
+
   return normalized;
 }
 
@@ -575,47 +936,47 @@ export function convertHtmlLineBreaks(text: string): string {
   if (!text || typeof text !== 'string') {
     return '';
   }
-  
+
   let converted = text;
-  
+
   // Step 1: Convert various <br> tag formats to line breaks
   // Handle: <br>, <br/>, <br />, <BR>, etc. with case-insensitive matching
   converted = converted.replace(/<br\s*\/?>/gi, '\n');
-  
+
   // Step 2: Handle multiple consecutive <br> tags with intelligent spacing
   // Convert patterns like <br><br> or <br/><br/> to double line breaks
   converted = converted.replace(/(<br\s*\/?>[\s\n]*){2,}/gi, '\n\n');
-  
+
   // Step 3: Handle <br> tags with surrounding whitespace more intelligently
   // Remove whitespace around <br> tags but preserve intentional spacing
   converted = converted.replace(/\s*<br\s*\/?>\s*/gi, '\n');
-  
+
   // Step 4: Handle line breaks within common HTML block elements
   // Convert block element boundaries to appropriate line breaks
   converted = converted.replace(/<\/p>\s*<p[^>]*>/gi, '\n\n');
   converted = converted.replace(/<\/div>\s*<div[^>]*>/gi, '\n');
   converted = converted.replace(/<\/h[1-6]>\s*<[^>]*>/gi, '\n\n');
   converted = converted.replace(/<\/li>\s*<li[^>]*>/gi, '\n');
-  
+
   // Step 5: Handle self-closing variations and edge cases
   // Handle XHTML-style self-closing tags
   converted = converted.replace(/<br\s*\/>/gi, '\n');
-  
+
   // Handle <br> tags within inline elements
   converted = converted.replace(/(<[^>]*>)\s*<br\s*\/?>\s*(<\/[^>]*>)/gi, '$1\n$2');
-  
+
   // Step 6: Clean up excessive line breaks created by conversion
   // Limit consecutive line breaks to maximum of 2 (paragraph separation)
   converted = converted.replace(/\n{3,}/g, '\n\n');
-  
+
   // Step 7: Handle edge case where <br> appears at start/end of content
   converted = converted.replace(/^\n+/, '').replace(/\n+$/, '');
-  
+
   // Step 8: Handle empty or whitespace-only input
   if (converted.trim() === '') {
     return '';
   }
-  
+
   return converted;
 }
 
@@ -632,12 +993,12 @@ export function preserveIntentionalLineBreaks(text: string, options: {
   if (!text || typeof text !== 'string') {
     return '';
   }
-  
+
   let preserved = text;
-  
+
   // Step 1: Normalize paragraph breaks (double line breaks)
   preserved = preserved.replace(/\n\s*\n/g, '\n\n');
-  
+
   // Step 2: Content-type specific line break processing
   if (options.contentType === 'user') {
     preserved = preserveUserLineBreaks(preserved);
@@ -649,19 +1010,19 @@ export function preserveIntentionalLineBreaks(text: string, options: {
   } else {
     preserved = preserveGenericLineBreaks(preserved);
   }
-  
+
   // Step 3: Preserve line breaks around special content structures
   if (options.hasCodeBlocks !== false) {
     preserved = preserveCodeBlockLineBreaks(preserved);
   }
-  
+
   if (options.hasMarkdown !== false) {
     preserved = preserveMarkdownLineBreaks(preserved);
   }
-  
+
   // Step 4: Final cleanup of excessive line breaks
   preserved = preserved.replace(/\n{3,}/g, '\n\n');
-  
+
   return preserved;
 }
 
@@ -671,21 +1032,21 @@ export function preserveIntentionalLineBreaks(text: string, options: {
  */
 function preserveUserLineBreaks(text: string): string {
   let preserved = text;
-  
+
   // Remove single line breaks that appear to be accidental in user messages
   // More aggressive removal since user messages are typically simpler
   preserved = preserved.replace(/([a-z,])\n([a-z])/g, '$1 $2');
-  
+
   // Preserve line breaks after punctuation (likely intentional)
   preserved = preserved.replace(/([.!?:;])\n/g, '$1\n');
-  
+
   // Preserve line breaks before common user patterns
   preserved = preserved.replace(/\n(\s*[-*+•]\s)/g, '\n$1');
   preserved = preserved.replace(/\n(\s*\d+\.\s)/g, '\n$1');
-  
+
   // Preserve line breaks around questions
   preserved = preserved.replace(/(\?)\n([A-Z])/g, '$1\n\n$2');
-  
+
   return preserved;
 }
 
@@ -698,30 +1059,30 @@ function preserveAssistantLineBreaks(text: string, options: {
   hasMarkdown?: boolean;
 } = {}): string {
   let preserved = text;
-  
+
   // More conservative approach for assistant messages
   // Only remove line breaks that are clearly accidental
-  
+
   // Remove line breaks in the middle of sentences (but be more careful)
   preserved = preserved.replace(/([a-z,])\n([a-z][^A-Z]*[a-z])/g, '$1 $2');
-  
+
   // Preserve line breaks after punctuation
   preserved = preserved.replace(/([.!?:;])\n/g, '$1\n');
-  
+
   // Preserve line breaks before list items (more comprehensive)
   preserved = preserved.replace(/\n(\s*[-*+•]\s)/g, '\n$1');
   preserved = preserved.replace(/\n(\s*\d+\.\s)/g, '\n$1');
-  
+
   // Preserve line breaks around headers (markdown)
   if (options.hasMarkdown) {
     preserved = preserved.replace(/\n(#+\s)/g, '\n\n$1');
     preserved = preserved.replace(/(#+.*)\n([^#\n])/g, '$1\n\n$2');
   }
-  
+
   // Preserve line breaks around emphasis and formatting
   preserved = preserved.replace(/\n(\*\*[^*]+\*\*)/g, '\n\n$1');
   preserved = preserved.replace(/(\*\*[^*]+\*\*)\n/g, '$1\n\n');
-  
+
   return preserved;
 }
 
@@ -731,17 +1092,17 @@ function preserveAssistantLineBreaks(text: string, options: {
  */
 function preserveGenericLineBreaks(text: string): string {
   let preserved = text;
-  
+
   // Balanced approach - remove obvious accidental breaks
   preserved = preserved.replace(/([a-z,])\n([a-z])/g, '$1 $2');
-  
+
   // Preserve line breaks after punctuation
   preserved = preserved.replace(/([.!?:;])\n/g, '$1\n');
-  
+
   // Preserve line breaks before list items
   preserved = preserved.replace(/\n(\s*[-*+•]\s)/g, '\n$1');
   preserved = preserved.replace(/\n(\s*\d+\.\s)/g, '\n$1');
-  
+
   return preserved;
 }
 
@@ -751,17 +1112,17 @@ function preserveGenericLineBreaks(text: string): string {
  */
 function preserveCodeBlockLineBreaks(text: string): string {
   let preserved = text;
-  
+
   // Ensure proper spacing around code blocks
   preserved = preserved.replace(/\n(\s*```)/g, '\n\n$1');
   preserved = preserved.replace(/(```\s*)\n/g, '$1\n\n');
-  
+
   // Preserve line breaks around inline code when it appears to be standalone
   preserved = preserved.replace(/\n(`[^`]+`)\n/g, '\n\n$1\n\n');
-  
+
   // Don't modify line breaks within code blocks
   // This is handled by preserveCodeBlockFormatting function
-  
+
   return preserved;
 }
 
@@ -771,21 +1132,21 @@ function preserveCodeBlockLineBreaks(text: string): string {
  */
 function preserveMarkdownLineBreaks(text: string): string {
   let preserved = text;
-  
+
   // Preserve line breaks around headers
   preserved = preserved.replace(/\n(#+\s)/g, '\n\n$1');
   preserved = preserved.replace(/(#+.*)\n([^#\n])/g, '$1\n\n$2');
-  
+
   // Preserve line breaks around blockquotes
   preserved = preserved.replace(/\n(>\s)/g, '\n\n$1');
   preserved = preserved.replace(/(>\s.*)\n([^>\n])/g, '$1\n\n$2');
-  
+
   // Preserve line breaks around horizontal rules
   preserved = preserved.replace(/\n(---+|===+|\*\*\*+)\n/g, '\n\n$1\n\n');
-  
+
   // Preserve line breaks around tables
   preserved = preserved.replace(/\n(\|.*\|)\n/g, '\n\n$1\n\n');
-  
+
   return preserved;
 }
 
@@ -802,14 +1163,14 @@ export function processSpaces(text: string, options: {
   if (!text || typeof text !== 'string') {
     return '';
   }
-  
+
   let processed = text;
-  
+
   // Determine processing strategy based on content characteristics
-  const shouldPreserveIndentation = options.preserveIndentation || 
-    options.hasCodeBlocks || 
+  const shouldPreserveIndentation = options.preserveIndentation ||
+    options.hasCodeBlocks ||
     options.contentType === 'assistant';
-  
+
   if (shouldPreserveIndentation) {
     // Preserve indentation at the beginning of lines
     processed = processSpacesWithIndentation(processed, {
@@ -822,7 +1183,7 @@ export function processSpaces(text: string, options: {
       ...(options.contentType && { contentType: options.contentType })
     });
   }
-  
+
   return processed;
 }
 
@@ -836,49 +1197,49 @@ function processSpacesWithIndentation(text: string, options: {
   hasCodeBlocks?: boolean;
 } = {}): string {
   let processed = text;
-  
+
   // Step 1: Handle code blocks specially (preserve all whitespace within them)
   if (options.hasCodeBlocks) {
     processed = preserveCodeBlockSpacing(processed);
   }
-  
+
   // Step 2: Replace multiple spaces within lines (but not at line start)
   // Use a more sophisticated approach that considers context
   processed = processed.replace(/(?<!^|\n)[ \t]{2,}/gm, (match, offset, string) => {
     // Check if we're inside a code block
     const beforeMatch = string.substring(0, offset);
     const inCodeBlock = isInsideCodeBlock(beforeMatch);
-    
+
     if (inCodeBlock) {
       return match; // Preserve spacing in code blocks
     }
-    
+
     // For non-code content, replace with single space
     return ' ';
   });
-  
+
   // Step 3: Remove trailing spaces from lines (but preserve in code blocks)
   processed = processed.replace(/[ \t]+$/gm, '');
-  
+
   // Step 4: Normalize indentation (convert tabs to spaces for consistency)
   // But be more careful about code blocks
   processed = processed.replace(/^\t+/gm, (match, offset, string) => {
     const beforeMatch = string.substring(0, offset);
     const inCodeBlock = isInsideCodeBlock(beforeMatch);
-    
+
     if (inCodeBlock) {
       return match; // Preserve tabs in code blocks
     }
-    
+
     // Convert tabs to 2 spaces for consistency
     return '  '.repeat(match.length);
   });
-  
+
   // Step 5: Handle special indentation patterns based on content type
   if (options.contentType === 'assistant') {
     processed = processAssistantIndentation(processed);
   }
-  
+
   return processed;
 }
 
@@ -889,7 +1250,7 @@ function processSpacesWithIndentation(text: string, options: {
 function isInsideCodeBlock(textBefore: string): boolean {
   // Count code block markers before this position
   const codeBlockMarkers = textBefore.match(/```/g) || [];
-  
+
   // If odd number of markers, we're inside a code block
   return codeBlockMarkers.length % 2 === 1;
 }
@@ -910,20 +1271,20 @@ function preserveCodeBlockSpacing(text: string): string {
  */
 function processAssistantIndentation(text: string): string {
   let processed = text;
-  
+
   // Preserve indentation for list items
   processed = processed.replace(/^(\s*)([-*+•]|\d+\.)\s/gm, (match, indent, marker) => {
     // Normalize indent to 2-space increments
     const normalizedIndent = '  '.repeat(Math.floor(indent.length / 2));
     return `${normalizedIndent}${marker} `;
   });
-  
+
   // Preserve indentation for blockquotes
   processed = processed.replace(/^(\s*)(>)\s/gm, (match, indent, marker) => {
     const normalizedIndent = '  '.repeat(Math.floor(indent.length / 2));
     return `${normalizedIndent}${marker} `;
   });
-  
+
   return processed;
 }
 
@@ -936,25 +1297,25 @@ function processSpacesStandard(text: string, options: {
   contentType?: 'user' | 'assistant' | 'generic';
 } = {}): string {
   let processed = text;
-  
+
   // Step 1: Replace multiple spaces with single space (but be context-aware)
   processed = processed.replace(/[ \t]+/g, (match, offset, string) => {
     // Check context around the match
     const before = string.charAt(offset - 1);
     const after = string.charAt(offset + match.length);
-    
+
     // Preserve multiple spaces in certain contexts
     if (before === '.' && after === ' ') {
       // After sentence ending, might be intentional double space
       return '  ';
     }
-    
+
     return ' ';
   });
-  
+
   // Step 2: Remove trailing spaces from lines
   processed = processed.replace(/[ \t]+$/gm, '');
-  
+
   // Step 3: Remove leading spaces from lines (but consider content type)
   if (options.contentType === 'user') {
     // More aggressive for user content
@@ -963,23 +1324,23 @@ function processSpacesStandard(text: string, options: {
     // More conservative for assistant/generic content
     processed = processed.replace(/^[ \t]+/gm, (match, offset, string) => {
       const line = string.substring(offset).split('\n')[0];
-      
+
       // Preserve leading spaces if line looks like a list item or quote
       if (/^[-*+•]\s/.test(line.trim()) || /^\d+\.\s/.test(line.trim()) || /^>\s/.test(line.trim())) {
         return match.length > 4 ? '  ' : match; // Normalize but preserve some indentation
       }
-      
+
       return ''; // Remove leading spaces for regular lines
     });
   }
-  
+
   // Step 4: Clean up spaces around line breaks
   processed = processed.replace(/ +\n/g, '\n');
   processed = processed.replace(/\n +/g, '\n');
-  
+
   // Step 5: Handle special spacing patterns
   processed = handleSpecialSpacingPatterns(processed, options);
-  
+
   return processed;
 }
 
@@ -991,17 +1352,17 @@ function handleSpecialSpacingPatterns(text: string, options: {
   contentType?: 'user' | 'assistant' | 'generic';
 } = {}): string {
   let processed = text;
-  
+
   // Handle spacing around punctuation
   processed = processed.replace(/\s+([.!?:;,])/g, '$1');
   processed = processed.replace(/([.!?])\s+/g, '$1 ');
-  
+
   // Handle spacing around parentheses and brackets
   processed = processed.replace(/\(\s+/g, '(');
   processed = processed.replace(/\s+\)/g, ')');
   processed = processed.replace(/\[\s+/g, '[');
   processed = processed.replace(/\s+\]/g, ']');
-  
+
   // Content-type specific patterns
   if (options.contentType === 'assistant') {
     // Handle spacing around markdown formatting
@@ -1009,7 +1370,7 @@ function handleSpecialSpacingPatterns(text: string, options: {
     processed = processed.replace(/\s+\*/g, ' *');
     processed = processed.replace(/#\s+/g, '# ');
   }
-  
+
   return processed;
 }
 
@@ -1027,20 +1388,20 @@ function finalizeWhitespaceProcessing(text: string, options: {
   hasMarkdown?: boolean;
 } = {}): string {
   let finalized = text;
-  
+
   // Step 1: Final cleanup of excessive whitespace
   finalized = finalized.replace(/[ \t]{3,}/g, '  '); // Max 2 spaces
   finalized = finalized.replace(/\n{4,}/g, '\n\n\n'); // Max 3 line breaks
-  
+
   // Step 2: Ensure consistent line ending
   finalized = finalized.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-  
+
   // Step 3: Clean up whitespace at text boundaries
   finalized = finalized.trim();
-  
+
   // Step 4: Validate and fix common whitespace issues
   finalized = validateAndFixWhitespace(finalized, options);
-  
+
   return finalized;
 }
 
@@ -1054,31 +1415,31 @@ function validateAndFixWhitespace(text: string, options: {
   hasMarkdown?: boolean;
 } = {}): string {
   let validated = text;
-  
+
   // Fix spacing around punctuation
   validated = validated.replace(/\s+([.!?:;,])/g, '$1');
   validated = validated.replace(/([.!?])\s{2,}/g, '$1 ');
-  
+
   // Fix spacing around quotes (disabled to preserve existing behavior)
   // TODO: Implement more intelligent quote spacing that doesn't break existing tests
   // validated = validated.replace(/"\s{3,}/g, '" ');
   // validated = validated.replace(/\s{3,}"/g, ' "');
   // validated = validated.replace(/'\s{3,}/g, "' ");
   // validated = validated.replace(/\s{3,}'/g, " '");
-  
+
   // Fix spacing in common patterns
   validated = validated.replace(/\s+,\s+/g, ', ');
   validated = validated.replace(/\s+\.\s+/g, '. ');
-  
+
   // Content-specific validation
   if (options.contentType === 'assistant' && options.hasMarkdown) {
     validated = validateMarkdownWhitespace(validated);
   }
-  
+
   if (options.hasCodeBlocks) {
     validated = validateCodeBlockWhitespace(validated);
   }
-  
+
   return validated;
 }
 
@@ -1088,20 +1449,20 @@ function validateAndFixWhitespace(text: string, options: {
  */
 function validateMarkdownWhitespace(text: string): string {
   let validated = text;
-  
+
   // Ensure proper spacing around headers
   validated = validated.replace(/(#+)\s*/g, '$1 ');
-  
+
   // Ensure proper spacing in lists
   validated = validated.replace(/^(\s*)([-*+•])\s*/gm, '$1$2 ');
   validated = validated.replace(/^(\s*)(\d+\.)\s*/gm, '$1$2 ');
-  
+
   // Ensure proper spacing around emphasis
   validated = validated.replace(/\*\*\s+/g, '**');
   validated = validated.replace(/\s+\*\*/g, '**');
   validated = validated.replace(/\*\s+/g, '*');
   validated = validated.replace(/\s+\*/g, '*');
-  
+
   return validated;
 }
 
@@ -1113,11 +1474,11 @@ function validateCodeBlockWhitespace(text: string): string {
   // For code blocks, we generally want to preserve whitespace as-is
   // This function mainly ensures the code block boundaries are clean
   let validated = text;
-  
+
   // Ensure clean boundaries around code blocks
   validated = validated.replace(/```\s*\n\s*/g, '```\n');
   validated = validated.replace(/\s*\n\s*```/g, '\n```');
-  
+
   return validated;
 }
 
@@ -1134,14 +1495,14 @@ export function enhancedWhitespaceProcessing(text: string, contentType: {
   if (!text || typeof text !== 'string') {
     return '';
   }
-  
+
   let processed = text;
-  
+
   // Detect content characteristics if not provided
   const hasCodeBlocks = contentType.hasCodeBlocks ?? /```[\s\S]*?```|`[^`]+`/.test(text);
   const hasMarkdown = contentType.hasMarkdown ?? /[*_#`\[\]()]/g.test(text);
   const preserveFormatting = contentType.preserveFormatting ?? (hasCodeBlocks || hasMarkdown);
-  
+
   if (contentType.role === 'user') {
     // User messages: simpler processing, preserve natural formatting
     processed = processWhitespaceAndLineBreaks(processed, {
@@ -1164,7 +1525,7 @@ export function enhancedWhitespaceProcessing(text: string, contentType: {
       hasCodeBlocks: hasCodeBlocks,
       hasMarkdown: hasMarkdown
     });
-    
+
     // Special handling for code blocks
     if (hasCodeBlocks) {
       processed = preserveCodeBlockFormatting(processed);
@@ -1181,7 +1542,7 @@ export function enhancedWhitespaceProcessing(text: string, contentType: {
       hasMarkdown: hasMarkdown
     });
   }
-  
+
   return processed;
 }
 
@@ -1191,19 +1552,19 @@ export function enhancedWhitespaceProcessing(text: string, contentType: {
  */
 function preserveCodeBlockFormatting(text: string): string {
   let preserved = text;
-  
+
   // Preserve whitespace within code blocks (```...```)
   preserved = preserved.replace(/(```[\s\S]*?```)/g, (match) => {
     // Don't process whitespace within code blocks
     return match;
   });
-  
+
   // Preserve whitespace within inline code (`...`)
   preserved = preserved.replace(/(`[^`]+`)/g, (match) => {
     // Don't process whitespace within inline code
     return match;
   });
-  
+
   return preserved;
 }
 
@@ -1216,9 +1577,9 @@ export function decodeHtmlEntities(text: string): string {
   if (!text || typeof text !== 'string') {
     return '';
   }
-  
+
   let decoded = text;
-  
+
   // Named HTML entities (most common)
   const namedEntities = new Map([
     // Basic entities
@@ -1228,7 +1589,7 @@ export function decodeHtmlEntities(text: string): string {
     ['&gt;', '>'],
     ['&quot;', '"'],
     ['&apos;', "'"],
-    
+
     // Extended entities
     ['&copy;', '©'],
     ['&reg;', '®'],
@@ -1255,12 +1616,12 @@ export function decodeHtmlEntities(text: string): string {
     ['&cent;', '¢'],
     ['&curren;', '¤']
   ]);
-  
+
   // Replace named entities
   for (const [entity, replacement] of namedEntities) {
     decoded = decoded.replace(new RegExp(escapeRegExp(entity), 'g'), replacement);
   }
-  
+
   // Numeric character references (decimal)
   decoded = decoded.replace(/&#(\d+);/g, (match, num) => {
     try {
@@ -1276,7 +1637,7 @@ export function decodeHtmlEntities(text: string): string {
       return match;
     }
   });
-  
+
   // Hexadecimal character references
   decoded = decoded.replace(/&#x([0-9a-fA-F]+);/g, (match, hex) => {
     try {
@@ -1292,7 +1653,7 @@ export function decodeHtmlEntities(text: string): string {
       return match;
     }
   });
-  
+
   // Handle common malformed entities (without semicolon)
   const malformedEntities = new Map([
     ['&nbsp', ' '],
@@ -1301,12 +1662,12 @@ export function decodeHtmlEntities(text: string): string {
     ['&gt', '>'],
     ['&quot', '"']
   ]);
-  
+
   for (const [entity, replacement] of malformedEntities) {
     // Only replace if not followed by alphanumeric (to avoid false positives)
     decoded = decoded.replace(new RegExp(escapeRegExp(entity) + '(?![a-zA-Z0-9])', 'g'), replacement);
   }
-  
+
   return decoded;
 }
 
@@ -1331,25 +1692,25 @@ export function enhancedTextCleanup(text: string, options: {
   if (!text || typeof text !== 'string') {
     return '';
   }
-  
+
   let cleaned = text;
-  
+
   // Step 1: Comprehensive HTML entity decoding
   cleaned = decodeHtmlEntities(cleaned);
-  
+
   // Step 2: Enhanced whitespace processing based on content type
   cleaned = enhancedWhitespaceProcessing(cleaned, {
     ...(options.role && { role: options.role }),
     ...(options.preserveMarkdown !== undefined && { preserveFormatting: options.preserveMarkdown })
   });
-  
+
   // Step 3: Enhanced quote processing (NEW - Requirements: 2.4)
   cleaned = enhancedQuoteProcessing(cleaned, {
     ...(options.role && { role: options.role }),
     aggressiveRemoval: options.role === 'user', // More aggressive for user messages
     preserveCodeQuotes: true
   });
-  
+
   // Step 4: Role-specific cleanup
   if (options.role === 'user') {
     // User message specific cleanup
@@ -1358,12 +1719,12 @@ export function enhancedTextCleanup(text: string, options: {
     // Assistant message specific cleanup
     cleaned = cleanupAssistantText(cleaned, options.preserveMarkdown);
   }
-  
+
   // Step 5: Aggressive cleanup if requested
   if (options.aggressiveCleanup) {
     cleaned = aggressiveTextCleanup(cleaned);
   }
-  
+
   return cleaned.trim();
 }
 
@@ -1381,14 +1742,14 @@ export function processQuotes(text: string, options: {
   if (!text || typeof text !== 'string') {
     return '';
   }
-  
+
   let processed = text;
-  
+
   // Step 1: Normalize different quote types if requested
   if (options.normalizeQuoteTypes !== false) { // Default to true
     processed = normalizeQuoteTypes(processed);
   }
-  
+
   // Step 2: Role-specific quote processing
   if (options.role === 'user') {
     processed = processUserQuotes(processed, options);
@@ -1398,7 +1759,7 @@ export function processQuotes(text: string, options: {
     // Generic quote processing
     processed = processGenericQuotes(processed, options);
   }
-  
+
   return processed;
 }
 
@@ -1408,7 +1769,7 @@ export function processQuotes(text: string, options: {
  */
 export function normalizeQuoteTypes(text: string): string {
   let normalized = text;
-  
+
   // Normalize Unicode quotes to standard ASCII quotes
   const quoteMap = new Map([
     // Left/right single quotes → standard single quote
@@ -1416,24 +1777,24 @@ export function normalizeQuoteTypes(text: string): string {
     ['\u2019', "'"], // '
     ['\u201A', "'"], // ‚
     ['\u201B', "'"], // ‛
-    
+
     // Left/right double quotes → standard double quote
     ['\u201C', '"'], // "
     ['\u201D', '"'], // "
     ['\u201E', '"'], // „
     ['\u201F', '"'], // ‟
-    
+
     // Other quote-like characters
     ['\u2039', "'"], // ‹
     ['\u203A', "'"], // ›
     ['\u00AB', '"'], // «
     ['\u00BB', '"'], // »
   ]);
-  
+
   for (const [unicode, standard] of quoteMap) {
     normalized = normalized.replace(new RegExp(escapeRegExp(unicode), 'g'), standard);
   }
-  
+
   return normalized;
 }
 
@@ -1447,17 +1808,17 @@ function processUserQuotes(text: string, options: {
   preserveInlineQuotes?: boolean;
 } = {}): string {
   let processed = text;
-  
+
   if (options.removeUnnecessaryQuotes !== false) { // Default to true
     processed = removeUnnecessarySurroundingQuotes(processed, 'user');
   }
-  
+
   // Preserve inline quotes in user messages (they're usually intentional)
   if (options.preserveInlineQuotes !== false) { // Default to true
     // Don't remove quotes that appear to be part of the content
     // This is handled by the surrounding quote detection logic
   }
-  
+
   return processed;
 }
 
@@ -1471,16 +1832,16 @@ function processAssistantQuotes(text: string, options: {
   preserveInlineQuotes?: boolean;
 } = {}): string {
   let processed = text;
-  
+
   // Assistant messages are less likely to have unnecessary surrounding quotes
   // Be more conservative in removal
   if (options.removeUnnecessaryQuotes === true) { // Explicit opt-in for assistant
     processed = removeUnnecessarySurroundingQuotes(processed, 'assistant');
   }
-  
+
   // Always preserve inline quotes in assistant messages
   // They're typically part of code examples, citations, etc.
-  
+
   return processed;
 }
 
@@ -1493,11 +1854,11 @@ function processGenericQuotes(text: string, options: {
   preserveInlineQuotes?: boolean;
 } = {}): string {
   let processed = text;
-  
+
   if (options.removeUnnecessaryQuotes === true) { // Explicit opt-in for generic
     processed = removeUnnecessarySurroundingQuotes(processed, 'generic');
   }
-  
+
   return processed;
 }
 
@@ -1509,16 +1870,16 @@ export function removeUnnecessarySurroundingQuotes(text: string, contentType: 'u
   if (!text || text.length < 2) {
     return text;
   }
-  
+
   let processed = text.trim();
-  
+
   // Define quote pairs to check
   const quotePairs = [
     ['"', '"'],   // Double quotes
     ["'", "'"],   // Single quotes
     ['`', '`'],   // Backticks (but be careful with code)
   ];
-  
+
   for (const [openQuote, closeQuote] of quotePairs) {
     if (processed.charAt(0) === openQuote && processed.charAt(processed.length - 1) === closeQuote) {
       // Check if removal is appropriate
@@ -1528,7 +1889,7 @@ export function removeUnnecessarySurroundingQuotes(text: string, contentType: 'u
       }
     }
   }
-  
+
   return processed;
 }
 
@@ -1538,79 +1899,79 @@ export function removeUnnecessarySurroundingQuotes(text: string, contentType: 'u
  */
 function shouldRemoveQuotes(text: string, openQuote: string, closeQuote: string, contentType: 'user' | 'assistant' | 'generic'): boolean {
   const content = text.slice(1, -1); // Content without surrounding quotes
-  
+
   // Don't remove if content is empty
   if (content.trim().length === 0) {
     return false;
   }
-  
+
   // Don't remove backticks if content looks like code
   if (openQuote === '`') {
     // Check for code-like patterns
     if (/^[a-zA-Z_$][a-zA-Z0-9_$]*\s*[=\(\)\[\]{}]/.test(content) || // Variable/function patterns
-        /[;{}()[\]]/.test(content) || // Code punctuation
-        /^\s*(function|const|let|var|if|for|while)\s/.test(content)) { // Keywords
+      /[;{}()[\]]/.test(content) || // Code punctuation
+      /^\s*(function|const|let|var|if|for|while)\s/.test(content)) { // Keywords
       return false;
     }
   }
-  
+
   // Content-type specific rules
   switch (contentType) {
     case 'user':
       // More aggressive removal for user messages
       // Remove quotes unless they seem intentional
-      
+
       // Don't remove if content contains the same quote type (nested quotes)
       // Special case: double-wrapping like ""Hello world"" should be preserved
       if (content.includes(openQuote)) {
         // Check if it's double-wrapping: content is entirely wrapped in the same quotes
         const trimmedContent = content.trim();
-        if (trimmedContent.startsWith(openQuote) && trimmedContent.endsWith(closeQuote) && 
-            trimmedContent.length > 2) {
+        if (trimmedContent.startsWith(openQuote) && trimmedContent.endsWith(closeQuote) &&
+          trimmedContent.length > 2) {
           // This is double-wrapping like ""Hello world"" - preserve it as intentional emphasis
           return false;
         }
         return false;
       }
-      
+
       // Don't remove if content starts/ends with punctuation that suggests intentional quoting
       if (/^[A-Z].*[.!?]$/.test(content.trim())) {
         // Looks like a complete quoted sentence - might be intentional
         return content.length > 20; // Only remove if reasonably long
       }
-      
+
       return true; // Default to removal for user messages (including single characters)
-      
+
     case 'assistant':
       // More conservative for assistant messages
-      
+
       // Don't remove if content contains the same quote type
       if (content.includes(openQuote)) {
         return false;
       }
-      
+
       // Don't remove if content looks like a citation or reference
       if (/^[A-Z][^.!?]*$/.test(content.trim()) && content.length < 50) {
         return false; // Might be a title or short citation
       }
-      
+
       // Don't remove if content contains code-like patterns
       if (/[<>{}[\]()=;]/.test(content)) {
         return false;
       }
-      
+
       // Only remove if content is clearly not meant to be quoted
       return content.length > 30 && !/^[A-Z].*[.!?]$/.test(content.trim());
-      
+
     case 'generic':
     default:
       // Conservative approach for unknown content
-      
+
       // Don't remove if content contains the same quote type
       if (content.includes(openQuote)) {
         return false;
       }
-      
+
       // Only remove very obvious cases
       return content.length > 50 && !content.includes(openQuote) && !/[<>{}[\]()=;]/.test(content);
   }
@@ -1628,15 +1989,15 @@ export function enhancedQuoteProcessing(text: string, options: {
   if (!text || typeof text !== 'string') {
     return '';
   }
-  
+
   let processed = text;
-  
+
   // Step 1: Normalize quote types
   processed = normalizeQuoteTypes(processed);
-  
+
   // Step 2: Analyze content for quote context
   const quoteAnalysis = analyzeQuoteContext(processed);
-  
+
   // Step 3: Apply role-specific processing
   processed = processQuotes(processed, {
     ...(options.role && { role: options.role }),
@@ -1644,12 +2005,12 @@ export function enhancedQuoteProcessing(text: string, options: {
     preserveInlineQuotes: true,
     normalizeQuoteTypes: false // Already done
   });
-  
+
   // Step 4: Preserve code quotes if requested
   if (options.preserveCodeQuotes !== false) { // Default to true
     processed = preserveCodeQuotes(processed, quoteAnalysis);
   }
-  
+
   return processed;
 }
 
@@ -1679,7 +2040,7 @@ function preserveCodeQuotes(text: string, analysis: { hasCodeBlocks: boolean; ha
   if (!analysis.hasCodeBlocks && !analysis.hasInlineCode) {
     return text;
   }
-  
+
   // This function would preserve quotes within code blocks
   // For now, return as-is since code quote preservation is complex
   // and should be handled by the markdown processing layer
@@ -1693,23 +2054,23 @@ function preserveCodeQuotes(text: string, analysis: { hasCodeBlocks: boolean; ha
  */
 function cleanupUserText(text: string): string {
   let cleaned = text;
-  
+
   // Enhanced line break processing for user content
   // User messages typically have simpler formatting needs
-  
+
   // Preserve intentional paragraph breaks
   cleaned = cleaned.replace(/\n\s*\n/g, '\n\n');
-  
+
   // Remove excessive line breaks (more than 2 consecutive)
   cleaned = cleaned.replace(/\n{3,}/g, '\n\n');
-  
+
   // Clean up accidental line breaks in the middle of sentences
   // But preserve line breaks after punctuation
   cleaned = cleaned.replace(/([a-z,])\n([a-z])/g, '$1 $2');
-  
+
   // Clean up line breaks at the beginning and end
   cleaned = cleaned.replace(/^\n+/, '').replace(/\n+$/, '');
-  
+
   return cleaned;
 }
 /**
@@ -1718,43 +2079,43 @@ function cleanupUserText(text: string): string {
  */
 function cleanupAssistantText(text: string, preserveMarkdown: boolean = true): string {
   let cleaned = text;
-  
+
   // Enhanced quote processing for assistant messages (more conservative)
   cleaned = enhancedQuoteProcessing(cleaned, {
     role: 'assistant',
     aggressiveRemoval: false, // Conservative for assistant messages
     preserveCodeQuotes: true
   });
-  
+
   if (!preserveMarkdown) {
     // Remove markdown formatting if not preserving
     cleaned = cleaned.replace(/\*\*(.*?)\*\*/g, '$1'); // Bold
     cleaned = cleaned.replace(/\*(.*?)\*/g, '$1'); // Italic
     cleaned = cleaned.replace(/`(.*?)`/g, '$1'); // Inline code
   }
-  
+
   // Enhanced line break processing for assistant content
   if (preserveMarkdown) {
     // Ensure proper spacing around code blocks
     cleaned = cleaned.replace(/```\n?/g, '\n```\n');
     cleaned = cleaned.replace(/\n```\n\n/g, '\n```\n');
-    
+
     // Preserve intentional line breaks in lists
     cleaned = cleaned.replace(/\n(\s*[-*+•]\s)/g, '\n$1');
     cleaned = cleaned.replace(/\n(\s*\d+\.\s)/g, '\n$1');
-    
+
     // Preserve line breaks around headers
     cleaned = cleaned.replace(/\n(#+\s)/g, '\n\n$1');
     cleaned = cleaned.replace(/(#+.*)\n/g, '$1\n\n');
   }
-  
+
   // Remove excessive line breaks but preserve paragraph structure
   // Allow up to 2 consecutive line breaks for paragraph separation
   cleaned = cleaned.replace(/\n{3,}/g, '\n\n');
-  
+
   // Clean up line breaks at the beginning and end
   cleaned = cleaned.replace(/^\n+/, '').replace(/\n+$/, '');
-  
+
   return cleaned;
 }
 
@@ -1764,19 +2125,19 @@ function cleanupAssistantText(text: string, preserveMarkdown: boolean = true): s
  */
 function aggressiveTextCleanup(text: string): string {
   let cleaned = text;
-  
+
   // Remove invisible characters
   cleaned = cleaned.replace(/[\u200B-\u200D\uFEFF]/g, ''); // Zero-width characters
   cleaned = cleaned.replace(/[\u00A0]/g, ' '); // Non-breaking space to regular space
-  
+
   // Remove control characters except line breaks and tabs
   cleaned = cleaned.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
-  
+
   // Normalize Unicode
   if (typeof cleaned.normalize === 'function') {
     cleaned = cleaned.normalize('NFC');
   }
-  
+
   return cleaned;
 }
 
@@ -1786,12 +2147,12 @@ function aggressiveTextCleanup(text: string): string {
  * Requirements: 2.1, 2.6
  */
 export function extractTextContent(
-  element: Element, 
+  element: Element,
   options: ExtractionOptions = {}
 ): ExtractionResult {
   const startTime = performance.now();
   const originalLength = element.textContent?.length || 0;
-  
+
   // Try each extraction method in priority order
   for (const method of EXTRACTION_METHODS) {
     try {
@@ -1802,12 +2163,12 @@ export function extractTextContent(
         0, // Will be updated with content length
         []
       );
-      
+
       const content = method.extract(element, options);
-      
+
       if (method.validate(content)) {
         let processedContent = content.trim();
-        
+
         // Enhanced quote processing based on role
         if (options.removeQuotes) {
           processedContent = enhancedQuoteProcessing(processedContent, {
@@ -1816,10 +2177,10 @@ export function extractTextContent(
             preserveCodeQuotes: true
           });
         }
-        
+
         const endTime = performance.now();
         const extractionTime = endTime - startTime;
-        
+
         // Log successful extraction
         DOMParsingLogger.logContentExtraction(
           'user', // Will be overridden by caller
@@ -1828,7 +2189,7 @@ export function extractTextContent(
           processedContent.length,
           []
         );
-        
+
         return {
           content: processedContent,
           method: method.name,
@@ -1843,7 +2204,7 @@ export function extractTextContent(
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       console.warn(`Extraction method '${method.name}' failed:`, errorMessage);
-      
+
       // Log failed extraction
       DOMParsingLogger.logContentExtraction(
         'user', // Will be overridden by caller
@@ -1854,11 +2215,11 @@ export function extractTextContent(
       );
     }
   }
-  
+
   // All methods failed
   const endTime = performance.now();
   const extractionTime = endTime - startTime;
-  
+
   return {
     content: '',
     method: 'all_failed',
@@ -1887,17 +2248,17 @@ export function extractUserMessageWithFallback(element: HTMLElement): string {
         cleanupHtml: true,
         role: 'user'
       });
-      
+
       if (result.success && result.content) {
         console.log(`User message extracted via primary selector using '${result.method}': ${result.content.length} chars`);
         return result.content;
       }
     }
-    
+
     // Fallback: Try selector strategies for user content
     for (const strategy of SELECTOR_STRATEGIES) {
       const userContentSelectors = strategy.selectors.userContent;
-      
+
       for (const selector of userContentSelectors) {
         try {
           const fallbackElement = element.querySelector(selector);
@@ -1908,7 +2269,7 @@ export function extractUserMessageWithFallback(element: HTMLElement): string {
               cleanupHtml: true,
               role: 'user'
             });
-            
+
             if (result.success && result.content) {
               console.log(`User message extracted via fallback selector '${selector}' using '${result.method}': ${result.content.length} chars`);
               return result.content;
@@ -1919,7 +2280,7 @@ export function extractUserMessageWithFallback(element: HTMLElement): string {
         }
       }
     }
-    
+
     // Final fallback: Try direct extraction from element
     const directResult = extractTextContent(element, {
       decodeEntities: true,
@@ -1927,14 +2288,14 @@ export function extractUserMessageWithFallback(element: HTMLElement): string {
       cleanupHtml: true,
       role: 'user'
     });
-    
+
     if (directResult.success && directResult.content) {
       console.log(`User message extracted directly using '${directResult.method}': ${directResult.content.length} chars`);
       return directResult.content;
     }
-    
+
     throw new Error('All user message extraction methods failed');
-    
+
   } catch (error) {
     console.error('Failed to extract user message with fallback:', error);
     throw new Error(`User message extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -1958,11 +2319,11 @@ export function extractAssistantMessageWithFallback(element: HTMLElement): strin
     } catch (primaryError) {
       console.warn('Primary assistant extraction failed, trying fallback methods:', primaryError);
     }
-    
+
     // Fallback: Try selector strategies for assistant content
     for (const strategy of SELECTOR_STRATEGIES) {
       const assistantContentSelectors = strategy.selectors.assistantContent;
-      
+
       for (const selector of assistantContentSelectors) {
         try {
           const fallbackElement = element.querySelector(selector);
@@ -1973,7 +2334,7 @@ export function extractAssistantMessageWithFallback(element: HTMLElement): strin
               cleanupHtml: true,
               role: 'assistant'
             });
-            
+
             if (result.success && result.content) {
               console.log(`Assistant message extracted via fallback selector '${selector}' using '${result.method}': ${result.content.length} chars`);
               return result.content;
@@ -1984,7 +2345,7 @@ export function extractAssistantMessageWithFallback(element: HTMLElement): strin
         }
       }
     }
-    
+
     // Final fallback: Try direct extraction from element
     const directResult = extractTextContent(element, {
       decodeEntities: true,
@@ -1992,14 +2353,14 @@ export function extractAssistantMessageWithFallback(element: HTMLElement): strin
       cleanupHtml: true,
       role: 'assistant'
     });
-    
+
     if (directResult.success && directResult.content) {
       console.log(`Assistant message extracted directly using '${directResult.method}': ${directResult.content.length} chars`);
       return directResult.content;
     }
-    
+
     throw new Error('All assistant message extraction methods failed');
-    
+
   } catch (error) {
     console.error('Failed to extract assistant message with fallback:', error);
     throw new Error(`Assistant message extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -2014,13 +2375,13 @@ export function extractAssistantMessageWithFallback(element: HTMLElement): strin
 export function extractUserMessage(element: HTMLElement): string {
   // Performance monitoring for extraction process
   ConversationPerformanceMonitor.start('extract_user_message');
-  
+
   try {
     // Enhanced extraction with comprehensive fallback strategies
     const result = extractUserMessageEnhanced(element);
-    
+
     const duration = ConversationPerformanceMonitor.end('extract_user_message');
-    
+
     // Log successful extraction with performance metrics
     DOMParsingLogger.logContentExtraction(
       'user',
@@ -2029,13 +2390,13 @@ export function extractUserMessage(element: HTMLElement): string {
       result.length,
       []
     );
-    
+
     console.log(`User message extracted successfully: ${result.length} chars in ${duration.toFixed(2)}ms`);
     return result;
-    
+
   } catch (error) {
     ConversationPerformanceMonitor.end('extract_user_message');
-    
+
     // Log failed extraction
     DOMParsingLogger.logContentExtraction(
       'user',
@@ -2044,7 +2405,7 @@ export function extractUserMessage(element: HTMLElement): string {
       0,
       [error instanceof Error ? error.message : 'Unknown error']
     );
-    
+
     console.error('Failed to extract user message:', error);
     throw new Error(`User message extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
@@ -2064,7 +2425,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
     content?: string;
     error?: string;
   }> = [];
-  
+
   // Strategy 1: Primary selector (existing method with enhanced processing)
   try {
     const contentElement = element.querySelector(SELECTORS.userContent);
@@ -2081,14 +2442,14 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
       if (!rawContent) {
         throw new Error('User message content is empty');
       }
-      
+
       const result = extractTextContent(contentElement, {
         decodeEntities: true,
         removeQuotes: true,
         cleanupHtml: true,
         role: 'user'
       });
-      
+
       extractionAttempts.push({
         method: 'primary_selector',
         selector: SELECTORS.userContent,
@@ -2096,7 +2457,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
         content: result.content,
         ...(result.success ? {} : { error: 'No valid content extracted' })
       });
-      
+
       if (result.success && result.content) {
         console.log(`User message extracted via primary selector using '${result.method}': ${result.content.length} chars`);
         return result.content;
@@ -2107,7 +2468,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
     if (error instanceof Error && error.message === 'User message content is empty') {
       throw error;
     }
-    
+
     extractionAttempts.push({
       method: 'primary_selector',
       selector: SELECTORS.userContent,
@@ -2115,11 +2476,11 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
       error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
-  
+
   // Strategy 2: Selector strategies fallback (enhanced with detailed logging)
   for (const strategy of SELECTOR_STRATEGIES) {
     const userContentSelectors = strategy.selectors.userContent;
-    
+
     for (const selector of userContentSelectors) {
       try {
         const fallbackElement = element.querySelector(selector);
@@ -2133,7 +2494,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
           });
           continue;
         }
-        
+
         // Early validation: Check for empty content before processing
         const rawContent = fallbackElement.textContent?.trim() || '';
         if (!rawContent) {
@@ -2146,14 +2507,14 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
           });
           continue;
         }
-        
+
         const result = extractTextContent(fallbackElement, {
           decodeEntities: true,
           removeQuotes: true,
           cleanupHtml: true,
           role: 'user'
         });
-        
+
         extractionAttempts.push({
           method: 'strategy_fallback',
           selector: selector,
@@ -2162,7 +2523,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
           content: result.content,
           ...(result.success ? {} : { error: 'No valid content extracted' })
         });
-        
+
         if (result.success && result.content) {
           console.log(`User message extracted via strategy '${strategy.name}' selector '${selector}' using '${result.method}': ${result.content.length} chars`);
           return result.content;
@@ -2178,7 +2539,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
       }
     }
   }
-  
+
   // Strategy 3: Direct element extraction (last resort)
   try {
     // Early validation: Check element content before processing
@@ -2196,14 +2557,14 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
         cleanupHtml: true,
         role: 'user'
       });
-      
+
       extractionAttempts.push({
         method: 'direct_extraction',
         success: directResult.success,
         content: directResult.content,
         ...(directResult.success ? {} : { error: 'No valid content extracted' })
       });
-      
+
       if (directResult.success && directResult.content) {
         console.log(`User message extracted directly using '${directResult.method}': ${directResult.content.length} chars`);
         return directResult.content;
@@ -2216,7 +2577,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
       error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
-  
+
   // Strategy 4: Legacy extraction method (compatibility fallback)
   try {
     const legacyContent = extractUserMessageLegacy(element);
@@ -2226,7 +2587,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
         success: true,
         content: legacyContent
       });
-      
+
       console.log(`User message extracted via legacy method: ${legacyContent.length} chars`);
       return legacyContent;
     } else {
@@ -2243,7 +2604,7 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
       error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
-  
+
   // All extraction methods failed - provide detailed error information
   const errorDetails = {
     totalAttempts: extractionAttempts.length,
@@ -2258,9 +2619,9 @@ function extractUserMessageEnhanced(element: HTMLElement): string {
       error: attempt.error
     })).filter(attempt => attempt.error)
   };
-  
+
   console.error('All user message extraction methods failed:', errorDetails);
-  
+
   throw new Error(`All user message extraction methods failed. Attempted ${extractionAttempts.length} methods: ${Object.keys(errorDetails.attemptsByMethod).join(', ')}`);
 }
 
@@ -2274,21 +2635,21 @@ function extractUserMessageLegacy(element: HTMLElement): string {
   if (!contentElement) {
     throw new Error('User message content element not found');
   }
-  
+
   // Get text content and clean it up
   let content = contentElement.textContent?.trim() || '';
-  
+
   if (!content) {
     throw new Error('User message content is empty');
   }
-  
+
   // Enhanced quote processing for user messages
   content = enhancedQuoteProcessing(content, {
     role: 'user',
     aggressiveRemoval: true,
     preserveCodeQuotes: true
   });
-  
+
   return content;
 }
 
@@ -2310,7 +2671,7 @@ export function extractUserMessageWithDetailedFallback(element: HTMLElement): {
 } {
   const startTime = performance.now();
   let totalAttempts = 0;
-  
+
   // Enhanced extraction with detailed tracking
   const extractionMethods = [
     {
@@ -2318,14 +2679,14 @@ export function extractUserMessageWithDetailedFallback(element: HTMLElement): {
       execute: () => {
         const contentElement = element.querySelector(SELECTORS.userContent);
         if (!contentElement) return null;
-        
+
         const result = extractTextContent(contentElement, {
           decodeEntities: true,
           removeQuotes: true,
           cleanupHtml: true,
           role: 'user'
         });
-        
+
         return result.success ? {
           content: result.content,
           selector: SELECTORS.userContent
@@ -2338,17 +2699,17 @@ export function extractUserMessageWithDetailedFallback(element: HTMLElement): {
         for (const strategy of SELECTOR_STRATEGIES) {
           for (const selector of strategy.selectors.userContent) {
             totalAttempts++;
-            
+
             const fallbackElement = element.querySelector(selector);
             if (!fallbackElement) continue;
-            
+
             const result = extractTextContent(fallbackElement, {
               decodeEntities: true,
               removeQuotes: true,
               cleanupHtml: true,
               role: 'user'
             });
-            
+
             if (result.success && result.content) {
               return {
                 content: result.content,
@@ -2370,22 +2731,22 @@ export function extractUserMessageWithDetailedFallback(element: HTMLElement): {
           cleanupHtml: true,
           role: 'user'
         });
-        
+
         return result.success ? {
           content: result.content
         } : null;
       }
     }
   ];
-  
+
   for (const method of extractionMethods) {
     totalAttempts++;
-    
+
     try {
       const result = method.execute();
       if (result && result.content) {
         const endTime = performance.now();
-        
+
         return {
           content: result.content,
           extractionMethod: method.name,
@@ -2400,7 +2761,7 @@ export function extractUserMessageWithDetailedFallback(element: HTMLElement): {
       console.warn(`Extraction method '${method.name}' failed:`, error);
     }
   }
-  
+
   throw new Error(`All user message extraction methods failed after ${totalAttempts} attempts`);
 }
 /**
@@ -2412,13 +2773,13 @@ export function extractUserMessageWithDetailedFallback(element: HTMLElement): {
 export function extractAssistantMessage(element: HTMLElement): string {
   // Performance monitoring for extraction process
   ConversationPerformanceMonitor.start('extract_assistant_message');
-  
+
   try {
     // Enhanced extraction with comprehensive fallback strategies
     const result = extractAssistantMessageEnhanced(element);
-    
+
     const duration = ConversationPerformanceMonitor.end('extract_assistant_message');
-    
+
     // Log successful extraction with performance metrics
     DOMParsingLogger.logContentExtraction(
       'assistant',
@@ -2427,13 +2788,13 @@ export function extractAssistantMessage(element: HTMLElement): string {
       result.length,
       []
     );
-    
+
     console.log(`Assistant message extracted successfully: ${result.length} chars in ${duration.toFixed(2)}ms`);
     return result;
-    
+
   } catch (error) {
     ConversationPerformanceMonitor.end('extract_assistant_message');
-    
+
     // Log failed extraction
     DOMParsingLogger.logContentExtraction(
       'assistant',
@@ -2442,7 +2803,7 @@ export function extractAssistantMessage(element: HTMLElement): string {
       0,
       [error instanceof Error ? error.message : 'Unknown error']
     );
-    
+
     console.error('Failed to extract assistant message:', error);
     throw new Error(`Assistant message extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
@@ -2463,11 +2824,11 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
     error?: string;
     paragraphCount?: number;
   }> = [];
-  
+
   // Strategy 1: Primary method (existing optimized implementation with enhanced detection)
   try {
     const primaryResult = extractAssistantMessagePrimary(element);
-    
+
     extractionAttempts.push({
       method: 'primary_optimized',
       selector: SELECTORS.markdownContainer,
@@ -2475,7 +2836,7 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
       content: primaryResult.content,
       paragraphCount: primaryResult.paragraphCount
     });
-    
+
     if (primaryResult.content && primaryResult.content.trim()) {
       console.log(`Assistant message extracted via primary method: ${primaryResult.content.length} chars from ${primaryResult.paragraphCount} paragraphs`);
       return primaryResult.content;
@@ -2488,11 +2849,11 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
       error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
-  
+
   // Strategy 2: Enhanced markdown container detection
   try {
     const enhancedResult = extractAssistantMessageEnhancedMarkdown(element);
-    
+
     extractionAttempts.push({
       method: 'enhanced_markdown',
       success: enhancedResult.success,
@@ -2501,7 +2862,7 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
       ...(enhancedResult.paragraphCount && { paragraphCount: enhancedResult.paragraphCount }),
       ...(enhancedResult.success ? {} : { error: 'No valid markdown content found' })
     });
-    
+
     if (enhancedResult.success && enhancedResult.content) {
       console.log(`Assistant message extracted via enhanced markdown detection using '${enhancedResult.selector}': ${enhancedResult.content.length} chars`);
       return enhancedResult.content;
@@ -2513,11 +2874,11 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
       error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
-  
+
   // Strategy 3: Selector strategies fallback
   for (const strategy of SELECTOR_STRATEGIES) {
     const assistantContentSelectors = strategy.selectors.assistantContent;
-    
+
     for (const selector of assistantContentSelectors) {
       try {
         const fallbackElement = element.querySelector(selector);
@@ -2528,7 +2889,7 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
             cleanupHtml: true,
             role: 'assistant'
           });
-          
+
           extractionAttempts.push({
             method: 'strategy_fallback',
             selector: selector,
@@ -2537,7 +2898,7 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
             content: result.content,
             ...(result.success ? {} : { error: 'No valid content extracted' })
           });
-          
+
           if (result.success && result.content) {
             console.log(`Assistant message extracted via strategy '${strategy.name}' selector '${selector}' using '${result.method}': ${result.content.length} chars`);
             return result.content;
@@ -2562,18 +2923,18 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
       }
     }
   }
-  
+
   // Strategy 4: Complex structure fallback (for complex message structures)
   try {
     const complexResult = extractAssistantMessageComplexStructure(element);
-    
+
     extractionAttempts.push({
       method: 'complex_structure',
       success: complexResult.success,
       ...(complexResult.content && { content: complexResult.content }),
       ...(complexResult.success ? {} : { error: 'No valid complex structure content found' })
     });
-    
+
     if (complexResult.success && complexResult.content) {
       console.log(`Assistant message extracted via complex structure analysis: ${complexResult.content.length} chars`);
       return complexResult.content;
@@ -2585,7 +2946,7 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
       error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
-  
+
   // Strategy 5: Direct element extraction (last resort)
   try {
     const directResult = extractTextContent(element, {
@@ -2594,14 +2955,14 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
       cleanupHtml: true,
       role: 'assistant'
     });
-    
+
     extractionAttempts.push({
       method: 'direct_extraction',
       success: directResult.success,
       content: directResult.content,
       ...(directResult.success ? {} : { error: 'No valid content extracted' })
     });
-    
+
     if (directResult.success && directResult.content) {
       console.log(`Assistant message extracted directly using '${directResult.method}': ${directResult.content.length} chars`);
       return directResult.content;
@@ -2613,7 +2974,7 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
       error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
-  
+
   // All extraction methods failed - provide detailed error information
   const errorDetails = {
     totalAttempts: extractionAttempts.length,
@@ -2628,9 +2989,9 @@ function extractAssistantMessageEnhanced(element: HTMLElement): string {
       error: attempt.error
     })).filter(attempt => attempt.error)
   };
-  
+
   console.error('All assistant message extraction methods failed:', errorDetails);
-  
+
   throw new Error(`All assistant message extraction methods failed. Attempted ${extractionAttempts.length} methods: ${Object.keys(errorDetails.attemptsByMethod).join(', ')}`);
 }
 
@@ -2647,11 +3008,11 @@ function extractAssistantMessagePrimary(element: HTMLElement): {
   if (!markdownContainer) {
     throw new Error('Assistant message markdown container not found');
   }
-  
+
   // Find all content elements with data-start attribute (enhanced to include headings, tables, lists, semantic elements)
   const allContentElements = markdownContainer.querySelectorAll('p[data-start], h1[data-start], h2[data-start], h3[data-start], h4[data-start], h5[data-start], h6[data-start], table[data-start], ul[data-start], ol[data-start], div[data-start], section[data-start], article[data-start], li[data-start]');
   const allContentElementsArray = Array.from(allContentElements);
-  
+
   // Filter out elements that are children of other elements that are also being processed
   const contentElements = allContentElementsArray.filter(element => {
     // Check if this element is contained within another element that's also in our selection
@@ -2664,18 +3025,18 @@ function extractAssistantMessagePrimary(element: HTMLElement): {
     }
     return true;
   }) as Element[];
-  
+
   if (contentElements.length === 0) {
     throw new Error('No assistant message content elements found');
   }
-  
+
   // Use the enhanced content extraction function
   const result = extractFromContentElements(contentElements);
-  
+
   if (!result.content || !result.content.trim()) {
     throw new Error('No valid assistant message content found');
   }
-  
+
   return {
     content: result.content,
     paragraphCount: result.elementCount
@@ -2702,17 +3063,17 @@ function extractAssistantMessageEnhancedMarkdown(element: HTMLElement): {
     'div:has(.markdown)',        // Fallback 5 (if supported)
     'div:has(.prose)'            // Fallback 6 (if supported)
   ];
-  
+
   for (const selector of markdownSelectors) {
     try {
       // Skip :has() selectors if not supported
       if (selector.includes(':has(') && (typeof CSS === 'undefined' || !CSS.supports || !CSS.supports('selector(:has(div))'))) {
         continue;
       }
-      
+
       const container = element.querySelector(selector);
       if (!container) continue;
-      
+
       // Try multiple content detection strategies including headings, tables, and semantic elements
       const contentStrategies = [
         'p[data-start], h1[data-start], h2[data-start], h3[data-start], h4[data-start], h5[data-start], h6[data-start], table[data-start], ul[data-start], ol[data-start], div[data-start], section[data-start], article[data-start]',  // Primary: All elements with data-start
@@ -2723,10 +3084,10 @@ function extractAssistantMessageEnhancedMarkdown(element: HTMLElement): {
         'div p',                   // Fallback 5: Original fallback 3
         '[data-start]'             // Fallback 6: Original fallback 4
       ];
-      
+
       for (const contentSelector of contentStrategies) {
         const contentElements = container.querySelectorAll(contentSelector);
-        
+
         if (contentElements.length > 0) {
           const result = extractFromContentElements(contentElements);
           if (result.content && result.content.trim()) {
@@ -2739,7 +3100,7 @@ function extractAssistantMessageEnhancedMarkdown(element: HTMLElement): {
           }
         }
       }
-      
+
       // If no paragraphs found, try direct text extraction from container
       const directResult = extractTextContent(container, {
         decodeEntities: true,
@@ -2747,7 +3108,7 @@ function extractAssistantMessageEnhancedMarkdown(element: HTMLElement): {
         cleanupHtml: true,
         role: 'assistant'
       });
-      
+
       if (directResult.success && directResult.content) {
         return {
           success: true,
@@ -2760,7 +3121,7 @@ function extractAssistantMessageEnhancedMarkdown(element: HTMLElement): {
       console.warn(`Enhanced markdown detection failed for selector '${selector}':`, error);
     }
   }
-  
+
   return { success: false };
 }
 
@@ -2776,7 +3137,7 @@ function extractFromParagraphs(paragraphs: NodeListOf<Element>): {
   // Use array join for better memory efficiency (existing optimization)
   const textParts: string[] = new Array(paragraphs.length);
   let validParts = 0;
-  
+
   // Pre-compile regex patterns for better performance (existing optimization)
   const brTagRegex = /<br\s*\/?>/gi;
   const htmlTagRegex = /<[^>]*>/g;
@@ -2790,25 +3151,25 @@ function extractFromParagraphs(paragraphs: NodeListOf<Element>): {
     ['&#x27;', "'"],
     ['&#x2F;', '/']
   ]);
-  
+
   paragraphs.forEach((paragraph, index) => {
     try {
       let text = paragraph.innerHTML;
-      
+
       // Convert <br> tags to line breaks
       text = text.replace(brTagRegex, '\n');
-      
+
       // Remove HTML tags while preserving content
       text = text.replace(htmlTagRegex, '');
-      
+
       // Clean up whitespace and decode HTML entities efficiently
       text = text.trim();
-      
+
       // Use Map for faster entity replacement (existing optimization)
       for (const [entity, replacement] of entityMap) {
         text = text.replace(new RegExp(entity, 'g'), replacement);
       }
-      
+
       if (text) {
         textParts[validParts] = text;
         validParts++;
@@ -2817,7 +3178,7 @@ function extractFromParagraphs(paragraphs: NodeListOf<Element>): {
       console.warn(`Failed to process paragraph ${index}:`, error);
     }
   });
-  
+
   return {
     content: validParts > 0 ? textParts.slice(0, validParts).join('\n\n') : '',
     paragraphCount: validParts
@@ -2841,59 +3202,59 @@ function convertTableToMarkdown(tableElement: Element): string {
     ['&#x27;', "'"],
     ['&#x2F;', '/']
   ]);
-  
+
   const rows = tableElement.querySelectorAll('tr');
   if (rows.length === 0) {
     return '';
   }
-  
+
   const tableRows: string[] = [];
   let hasHeader = false;
-  
+
   rows.forEach((row, rowIndex) => {
     const cells = row.querySelectorAll('td, th');
     const cellTexts: string[] = [];
-    
+
     // Check if this row contains header cells
     const isHeaderRow = row.querySelector('th') !== null;
     if (isHeaderRow && rowIndex === 0) {
       hasHeader = true;
     }
-    
+
     cells.forEach(cell => {
       let cellText = cell.innerHTML;
-      
+
       // Convert <br> tags to spaces (Markdown tables don't support line breaks)
       cellText = cellText.replace(brTagRegex, ' ');
-      
+
       // Remove HTML tags while preserving content
       cellText = cellText.replace(htmlTagRegex, '');
-      
+
       // Clean up whitespace and decode HTML entities
       cellText = cellText.trim();
-      
+
       // Use Map for faster entity replacement
       for (const [entity, replacement] of entityMap) {
         cellText = cellText.replace(new RegExp(entity, 'g'), replacement);
       }
-      
+
       // Escape pipe characters for Markdown table compatibility
       cellText = cellText.replace(/\|/g, '\\|');
-      
+
       // Replace newlines with spaces (Markdown tables don't support multi-line cells)
       cellText = cellText.replace(/\n/g, ' ');
-      
+
       // Trim excessive whitespace
       cellText = cellText.replace(/\s+/g, ' ').trim();
-      
+
       cellTexts.push(cellText || ' '); // Ensure empty cells have at least a space
     });
-    
+
     if (cellTexts.length > 0) {
       // Format as Markdown table row
       const markdownRow = `| ${cellTexts.join(' | ')} |`;
       tableRows.push(markdownRow);
-      
+
       // Add separator row after header
       if (isHeaderRow && rowIndex === 0) {
         const separatorCells = cellTexts.map(() => '---');
@@ -2902,7 +3263,7 @@ function convertTableToMarkdown(tableElement: Element): string {
       }
     }
   });
-  
+
   // If no header was detected but we have rows, treat first row as header
   if (!hasHeader && tableRows.length > 0) {
     // Insert separator after first row
@@ -2915,7 +3276,7 @@ function convertTableToMarkdown(tableElement: Element): string {
       tableRows.splice(1, 0, separatorRow);
     }
   }
-  
+
   return tableRows.join('\n');
 }
 
@@ -2933,7 +3294,7 @@ function extractFromContentElements(elements: NodeListOf<Element> | Element[]): 
   // Use array join for better memory efficiency (existing optimization)
   const textParts: string[] = new Array(elementsArray.length);
   let validParts = 0;
-  
+
   // Pre-compile regex patterns for better performance (existing optimization)
   const brTagRegex = /<br\s*\/?>/gi;
   const htmlTagRegex = /<[^>]*>/g;
@@ -2947,14 +3308,14 @@ function extractFromContentElements(elements: NodeListOf<Element> | Element[]): 
     ['&#x27;', "'"],
     ['&#x2F;', '/']
   ]);
-  
+
   elementsArray.forEach((element, index) => {
     try {
       let text = '';
-      
+
       // Handle different element types appropriately
       const tagName = element.tagName.toLowerCase();
-      
+
       if (tagName === 'table') {
         // Convert table to Markdown table format
         text = convertTableToMarkdown(element);
@@ -2962,43 +3323,43 @@ function extractFromContentElements(elements: NodeListOf<Element> | Element[]): 
         // For lists, extract list items with proper formatting
         const listItems = element.querySelectorAll('li');
         const itemTexts: string[] = [];
-        
+
         listItems.forEach((item, itemIndex) => {
           let itemText = item.innerHTML;
           itemText = itemText.replace(brTagRegex, '\n');
           itemText = itemText.replace(htmlTagRegex, '');
           itemText = itemText.trim();
-          
+
           // Clean up entities
           for (const [entity, replacement] of entityMap) {
             itemText = itemText.replace(new RegExp(entity, 'g'), replacement);
           }
-          
+
           if (itemText) {
             const prefix = tagName === 'ol' ? `${itemIndex + 1}. ` : '- ';
             itemTexts.push(prefix + itemText);
           }
         });
-        
+
         text = itemTexts.join('\n');
       } else {
         // For headings, paragraphs, sections, articles, and other elements, use innerHTML processing
         text = element.innerHTML;
-        
+
         // Convert <br> tags to line breaks
         text = text.replace(brTagRegex, '\n');
-        
+
         // Remove HTML tags while preserving content
         text = text.replace(htmlTagRegex, '');
-        
+
         // Clean up whitespace and decode HTML entities efficiently
         text = text.trim();
-        
+
         // Use Map for faster entity replacement (existing optimization)
         for (const [entity, replacement] of entityMap) {
           text = text.replace(new RegExp(entity, 'g'), replacement);
         }
-        
+
         // Add appropriate formatting for headings
         if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(tagName)) {
           const level = parseInt(tagName.charAt(1));
@@ -3006,7 +3367,7 @@ function extractFromContentElements(elements: NodeListOf<Element> | Element[]): 
           text = prefix + text;
         }
       }
-      
+
       if (text) {
         textParts[validParts] = text;
         validParts++;
@@ -3015,7 +3376,7 @@ function extractFromContentElements(elements: NodeListOf<Element> | Element[]): 
       console.warn(`Failed to process element ${index} (${element.tagName}):`, error);
     }
   });
-  
+
   return {
     content: validParts > 0 ? textParts.slice(0, validParts).join('\n\n') : '',
     elementCount: validParts
@@ -3038,29 +3399,29 @@ function extractAssistantMessageComplexStructure(element: HTMLElement): {
     'div > div > div > p',
     'article p',
     'section p',
-    
+
     // Content with specific attributes
     '[data-content] p',
     '[data-message-content] p',
     '[role="article"] p',
-    
+
     // Fallback to any text-containing elements
     'div:not(:empty)',
     'span:not(:empty)',
     'p:not(:empty)'
   ];
-  
+
   for (const selector of complexSelectors) {
     try {
       const elements = element.querySelectorAll(selector);
       if (elements.length === 0) continue;
-      
+
       // Filter elements that actually contain meaningful text
       const meaningfulElements = Array.from(elements).filter(el => {
         const text = el.textContent?.trim() || '';
         return text.length > 5; // Minimum meaningful content length
       });
-      
+
       if (meaningfulElements.length > 0) {
         const result = extractFromParagraphs(meaningfulElements as unknown as NodeListOf<Element>);
         if (result.content && result.content.trim()) {
@@ -3074,7 +3435,7 @@ function extractAssistantMessageComplexStructure(element: HTMLElement): {
       console.warn(`Complex structure extraction failed for selector '${selector}':`, error);
     }
   }
-  
+
   return { success: false };
 }
 
@@ -3089,13 +3450,13 @@ export function extractMessageRole(element: HTMLElement): 'user' | 'assistant' |
   if (dataRole === 'user' || dataRole === 'assistant') {
     return dataRole;
   }
-  
+
   // Strategy 2: Alternative data attributes
   const messageRole = element.getAttribute('data-role') || element.getAttribute('role');
   if (messageRole === 'user' || messageRole === 'assistant') {
     return messageRole;
   }
-  
+
   // Strategy 3: Test ID based detection (multiple patterns)
   const testId = element.getAttribute('data-testid');
   if (testId) {
@@ -3108,43 +3469,43 @@ export function extractMessageRole(element: HTMLElement): 'user' | 'assistant' |
       return 'assistant';
     }
   }
-  
+
   // Strategy 4: Class name based detection (comprehensive patterns)
   const className = element.className.toLowerCase();
-  
+
   // User class patterns
-  if (className.includes('user') || className.includes('human') || 
-      className.includes('input-message') || className.includes('user-message') ||
-      className.includes('from-user') || className.includes('message-user')) {
+  if (className.includes('user') || className.includes('human') ||
+    className.includes('input-message') || className.includes('user-message') ||
+    className.includes('from-user') || className.includes('message-user')) {
     return 'user';
   }
-  
+
   // Assistant class patterns
-  if (className.includes('assistant') || className.includes('bot') || 
-      className.includes('ai') || className.includes('response') ||
-      className.includes('assistant-message') || className.includes('bot-message') ||
-      className.includes('from-assistant') || className.includes('message-assistant')) {
+  if (className.includes('assistant') || className.includes('bot') ||
+    className.includes('ai') || className.includes('response') ||
+    className.includes('assistant-message') || className.includes('bot-message') ||
+    className.includes('from-assistant') || className.includes('message-assistant')) {
     return 'assistant';
   }
-  
+
   // Strategy 5: Content-based heuristic detection
   const heuristicRole = detectRoleHeuristically(element);
   if (heuristicRole) {
     return heuristicRole;
   }
-  
+
   // Strategy 6: Parent element role inheritance
   const parentRole = extractRoleFromParent(element);
   if (parentRole) {
     return parentRole;
   }
-  
+
   // Strategy 7: Sibling context analysis
   const siblingRole = extractRoleFromSiblings(element);
   if (siblingRole) {
     return siblingRole;
   }
-  
+
   // Strategy 8: DOM structure position analysis (only if element has meaningful content)
   const textContent = element.textContent?.trim() || '';
   if (textContent.length > 0) {
@@ -3153,7 +3514,7 @@ export function extractMessageRole(element: HTMLElement): 'user' | 'assistant' |
       return positionRole;
     }
   }
-  
+
   return null;
 }
 
@@ -3164,7 +3525,7 @@ export function extractMessageRole(element: HTMLElement): 'user' | 'assistant' |
  */
 export function detectRoleHeuristically(element: HTMLElement): 'user' | 'assistant' | null {
   // Content-based detection (highest confidence heuristics)
-  
+
   // User-specific content indicators
   const userContentSelectors = [
     '.whitespace-pre-wrap',
@@ -3174,13 +3535,13 @@ export function detectRoleHeuristically(element: HTMLElement): 'user' | 'assista
     'textarea',
     '.message-input'
   ];
-  
+
   for (const selector of userContentSelectors) {
     if (element.querySelector(selector)) {
       return 'user';
     }
   }
-  
+
   // Assistant-specific content indicators
   const assistantContentSelectors = [
     '.markdown',
@@ -3190,56 +3551,56 @@ export function detectRoleHeuristically(element: HTMLElement): 'user' | 'assista
     '.bot-response',
     '.assistant-content'
   ];
-  
+
   for (const selector of assistantContentSelectors) {
     if (element.querySelector(selector)) {
       return 'assistant';
     }
   }
-  
+
   // Code block detection (usually assistant responses)
   const hasCodeBlocks = element.querySelector('pre, code, .code-block, .highlight');
   if (hasCodeBlocks) {
     return 'assistant';
   }
-  
+
   // Layout-based detection
   const flexClasses = element.className.toLowerCase();
-  
+
   // User layout patterns (typically right-aligned or end-aligned)
   if (flexClasses.includes('items-end') || flexClasses.includes('text-right') ||
-      flexClasses.includes('justify-end') || flexClasses.includes('ml-auto') ||
-      flexClasses.includes('flex-row-reverse')) {
+    flexClasses.includes('justify-end') || flexClasses.includes('ml-auto') ||
+    flexClasses.includes('flex-row-reverse')) {
     return 'user';
   }
-  
+
   // Assistant layout patterns (typically left-aligned or start-aligned)
   if (flexClasses.includes('items-start') || flexClasses.includes('text-left') ||
-      flexClasses.includes('justify-start') || flexClasses.includes('mr-auto')) {
+    flexClasses.includes('justify-start') || flexClasses.includes('mr-auto')) {
     return 'assistant';
   }
-  
+
   // Content length and complexity heuristics (only for elements with substantial content)
   const textContent = element.textContent?.trim() || '';
-  
+
   // Only apply content-based heuristics if there's meaningful content
   if (textContent.length < 5) {
     return null; // Too little content to make a reliable determination
   }
-  
+
   // Very short messages are more likely to be user inputs
   if (textContent.length >= 5 && textContent.length < 50 && !hasCodeBlocks) {
     // Check if it looks like a simple question or command
-    if (textContent.endsWith('?') || 
-        textContent.toLowerCase().startsWith('what') ||
-        textContent.toLowerCase().startsWith('how') ||
-        textContent.toLowerCase().startsWith('why') ||
-        textContent.toLowerCase().startsWith('can you') ||
-        textContent.toLowerCase().startsWith('please')) {
+    if (textContent.endsWith('?') ||
+      textContent.toLowerCase().startsWith('what') ||
+      textContent.toLowerCase().startsWith('how') ||
+      textContent.toLowerCase().startsWith('why') ||
+      textContent.toLowerCase().startsWith('can you') ||
+      textContent.toLowerCase().startsWith('please')) {
       return 'user';
     }
   }
-  
+
   // Long, structured content with multiple paragraphs is more likely assistant
   if (textContent.length > 200) {
     const paragraphs = textContent.split('\n\n').filter(p => p.trim().length > 0);
@@ -3247,35 +3608,35 @@ export function detectRoleHeuristically(element: HTMLElement): 'user' | 'assista
       return 'assistant';
     }
   }
-  
+
   // HTML structure analysis
   const hasStructuredContent = element.querySelector('ul, ol, h1, h2, h3, h4, h5, h6, blockquote, table');
   if (hasStructuredContent) {
     return 'assistant';
   }
-  
+
   // Avatar or icon detection
   const hasUserAvatar = element.querySelector('.user-avatar, .human-avatar, [alt*="user"], [alt*="human"]');
   if (hasUserAvatar) {
     return 'user';
   }
-  
+
   const hasAssistantAvatar = element.querySelector('.bot-avatar, .ai-avatar, .assistant-avatar, [alt*="bot"], [alt*="ai"], [alt*="assistant"]');
   if (hasAssistantAvatar) {
     return 'assistant';
   }
-  
+
   // Background color or styling heuristics
   const computedStyle = window.getComputedStyle(element);
   const backgroundColor = computedStyle.backgroundColor;
-  
+
   // Different background colors often indicate different message types
   // This is a weak heuristic but can be useful as a last resort
   if (backgroundColor && backgroundColor !== 'rgba(0, 0, 0, 0)' && backgroundColor !== 'transparent') {
     // If element has a distinct background, try to determine role based on position
     const rect = element.getBoundingClientRect();
     const viewportWidth = window.innerWidth;
-    
+
     // Elements positioned more to the right might be user messages
     if (rect.left > viewportWidth * 0.6) {
       return 'user';
@@ -3285,7 +3646,7 @@ export function detectRoleHeuristically(element: HTMLElement): 'user' | 'assista
       return 'assistant';
     }
   }
-  
+
   return null;
 }
 
@@ -3298,20 +3659,20 @@ export function extractRoleFromParent(element: HTMLElement): 'user' | 'assistant
   let parent = element.parentElement;
   let depth = 0;
   const maxDepth = 5; // Increased depth for better coverage
-  
+
   while (parent && depth < maxDepth) {
     // Strategy 1: Primary data attributes
     const parentDataRole = parent.getAttribute('data-message-author-role');
     if (parentDataRole === 'user' || parentDataRole === 'assistant') {
       return parentDataRole;
     }
-    
+
     // Strategy 2: Alternative data attributes
     const parentRole = parent.getAttribute('data-role') || parent.getAttribute('role');
     if (parentRole === 'user' || parentRole === 'assistant') {
       return parentRole;
     }
-    
+
     // Strategy 3: Message ID patterns
     const parentMessageId = parent.getAttribute('data-message-id');
     if (parentMessageId) {
@@ -3323,7 +3684,7 @@ export function extractRoleFromParent(element: HTMLElement): 'user' | 'assistant
         return 'assistant';
       }
     }
-    
+
     // Strategy 4: Test ID patterns
     const parentTestId = parent.getAttribute('data-testid');
     if (parentTestId) {
@@ -3332,70 +3693,70 @@ export function extractRoleFromParent(element: HTMLElement): 'user' | 'assistant
         return 'user';
       }
       // Assistant patterns
-      if (parentTestId.includes('bot') || parentTestId.includes('assistant') || 
-          parentTestId.includes('ai') || parentTestId.includes('response')) {
+      if (parentTestId.includes('bot') || parentTestId.includes('assistant') ||
+        parentTestId.includes('ai') || parentTestId.includes('response')) {
         return 'assistant';
       }
     }
-    
+
     // Strategy 5: Comprehensive class name patterns
     const parentClassName = parent.className.toLowerCase();
-    
+
     // User class patterns
     if (parentClassName.includes('user-message') || parentClassName.includes('user-content') ||
-        parentClassName.includes('human-message') || parentClassName.includes('input-message') ||
-        parentClassName.includes('from-user') || parentClassName.includes('message-user') ||
-        parentClassName.includes('user-bubble') || parentClassName.includes('user-chat')) {
+      parentClassName.includes('human-message') || parentClassName.includes('input-message') ||
+      parentClassName.includes('from-user') || parentClassName.includes('message-user') ||
+      parentClassName.includes('user-bubble') || parentClassName.includes('user-chat')) {
       return 'user';
     }
-    
+
     // Assistant class patterns
     if (parentClassName.includes('assistant-message') || parentClassName.includes('bot-message') ||
-        parentClassName.includes('ai-message') || parentClassName.includes('response-message') ||
-        parentClassName.includes('from-assistant') || parentClassName.includes('message-assistant') ||
-        parentClassName.includes('bot-bubble') || parentClassName.includes('ai-chat') ||
-        parentClassName.includes('assistant-content') || parentClassName.includes('bot-content')) {
+      parentClassName.includes('ai-message') || parentClassName.includes('response-message') ||
+      parentClassName.includes('from-assistant') || parentClassName.includes('message-assistant') ||
+      parentClassName.includes('bot-bubble') || parentClassName.includes('ai-chat') ||
+      parentClassName.includes('assistant-content') || parentClassName.includes('bot-content')) {
       return 'assistant';
     }
-    
+
     // Strategy 6: Container-specific patterns
     if (parentClassName.includes('conversation-turn') || parentClassName.includes('message-turn')) {
       // Look for nested role indicators
       const nestedRole = parent.querySelector('[data-message-author-role], [data-role], [role]');
       if (nestedRole) {
         const nestedRoleValue = nestedRole.getAttribute('data-message-author-role') ||
-                               nestedRole.getAttribute('data-role') ||
-                               nestedRole.getAttribute('role');
+          nestedRole.getAttribute('data-role') ||
+          nestedRole.getAttribute('role');
         if (nestedRoleValue === 'user' || nestedRoleValue === 'assistant') {
           return nestedRoleValue;
         }
       }
     }
-    
+
     // Strategy 7: Layout-based inheritance
     if (parentClassName.includes('items-end') || parentClassName.includes('justify-end') ||
-        parentClassName.includes('text-right') || parentClassName.includes('ml-auto')) {
+      parentClassName.includes('text-right') || parentClassName.includes('ml-auto')) {
       return 'user';
     }
-    
+
     if (parentClassName.includes('items-start') || parentClassName.includes('justify-start') ||
-        parentClassName.includes('text-left') || parentClassName.includes('mr-auto')) {
+      parentClassName.includes('text-left') || parentClassName.includes('mr-auto')) {
       return 'assistant';
     }
-    
+
     // Strategy 8: Content-based parent analysis
     if (parent.querySelector('.whitespace-pre-wrap, [contenteditable]')) {
       return 'user';
     }
-    
+
     if (parent.querySelector('.markdown, .prose, pre, code')) {
       return 'assistant';
     }
-    
+
     parent = parent.parentElement;
     depth++;
   }
-  
+
   return null;
 }
 
@@ -3407,10 +3768,10 @@ export function extractRoleFromParent(element: HTMLElement): 'user' | 'assistant
 export function extractRoleFromSiblings(element: HTMLElement): 'user' | 'assistant' | null {
   const parent = element.parentElement;
   if (!parent) return null;
-  
+
   const siblings = Array.from(parent.children) as HTMLElement[];
   const elementIndex = siblings.indexOf(element);
-  
+
   // Strategy 1: Check immediate previous sibling for alternating pattern
   if (elementIndex > 0) {
     const prevSibling = siblings[elementIndex - 1];
@@ -3423,7 +3784,7 @@ export function extractRoleFromSiblings(element: HTMLElement): 'user' | 'assista
       }
     }
   }
-  
+
   // Strategy 2: Check immediate next sibling for context
   if (elementIndex < siblings.length - 1) {
     const nextSibling = siblings[elementIndex + 1];
@@ -3436,7 +3797,7 @@ export function extractRoleFromSiblings(element: HTMLElement): 'user' | 'assista
       }
     }
   }
-  
+
   // Strategy 3: Look at broader sibling context (2-3 siblings away)
   for (let offset = 2; offset <= 3; offset++) {
     // Check siblings before
@@ -3451,7 +3812,7 @@ export function extractRoleFromSiblings(element: HTMLElement): 'user' | 'assista
         }
       }
     }
-    
+
     // Check siblings after
     if (elementIndex + offset < siblings.length) {
       const distantNextSibling = siblings[elementIndex + offset];
@@ -3465,12 +3826,12 @@ export function extractRoleFromSiblings(element: HTMLElement): 'user' | 'assista
       }
     }
   }
-  
+
   // Strategy 4: Analyze overall sibling pattern
   const siblingRoles = siblings
     .map(sibling => sibling.getAttribute('data-message-author-role'))
     .filter((role): role is 'user' | 'assistant' => role === 'user' || role === 'assistant');
-  
+
   if (siblingRoles.length >= 2) {
     // Check if there's a clear alternating pattern
     let isAlternating = true;
@@ -3480,7 +3841,7 @@ export function extractRoleFromSiblings(element: HTMLElement): 'user' | 'assista
         break;
       }
     }
-    
+
     if (isAlternating) {
       // Determine what role this element should have based on its position
       const rolesBeforeElement = siblingRoles.slice(0, elementIndex);
@@ -3490,7 +3851,7 @@ export function extractRoleFromSiblings(element: HTMLElement): 'user' | 'assista
       }
     }
   }
-  
+
   return null;
 }
 
@@ -3507,100 +3868,100 @@ export function detectRoleByPosition(element: HTMLElement): 'user' | 'assistant'
     if (rect.width < 10 || rect.height < 10) {
       return null; // Element too small to make reliable position-based determination
     }
-    
+
     // Strategy 1: Viewport position analysis (more conservative thresholds)
     const viewportWidth = window.innerWidth;
-    
+
     // Elements positioned very significantly to the right are often user messages
     if (rect.left > viewportWidth * 0.8) {
       return 'user';
     }
-    
+
     // Elements positioned very significantly to the left are often assistant messages
     if (rect.right < viewportWidth * 0.2) {
       return 'assistant';
     }
-    
+
     // Strategy 2: Flexbox layout analysis
     const parent = element.parentElement;
     if (parent) {
       const parentStyle = window.getComputedStyle(parent);
-      
+
       // Check if parent uses flexbox
       if (parentStyle.display === 'flex') {
         const justifyContent = parentStyle.justifyContent;
         const alignItems = parentStyle.alignItems;
-        
+
         // Right-aligned flex items are typically user messages
         if (justifyContent === 'flex-end' || justifyContent === 'end') {
           return 'user';
         }
-        
+
         // Left-aligned flex items are typically assistant messages
         if (justifyContent === 'flex-start' || justifyContent === 'start') {
           return 'assistant';
         }
-        
+
         // Items aligned to end are typically user messages
         if (alignItems === 'flex-end' || alignItems === 'end') {
           return 'user';
         }
-        
+
         // Items aligned to start are typically assistant messages
         if (alignItems === 'flex-start' || alignItems === 'start') {
           return 'assistant';
         }
       }
     }
-    
+
     // Strategy 3: CSS Grid layout analysis
     if (parent) {
       const parentStyle = window.getComputedStyle(parent);
-      
+
       if (parentStyle.display === 'grid') {
         const elementStyle = window.getComputedStyle(element);
         const justifySelf = elementStyle.justifySelf;
-        
+
         // Grid items justified to end are typically user messages
         if (justifySelf === 'end' || justifySelf === 'flex-end') {
           return 'user';
         }
-        
+
         // Grid items justified to start are typically assistant messages
         if (justifySelf === 'start' || justifySelf === 'flex-start') {
           return 'assistant';
         }
       }
     }
-    
+
     // Strategy 4: Text alignment analysis
     const elementStyle = window.getComputedStyle(element);
     const textAlign = elementStyle.textAlign;
-    
+
     // Right-aligned text often indicates user messages
     if (textAlign === 'right' || textAlign === 'end') {
       return 'user';
     }
-    
+
     // Left-aligned text often indicates assistant messages
     if (textAlign === 'left' || textAlign === 'start') {
       return 'assistant';
     }
-    
+
     // Strategy 5: Margin analysis
     const marginLeft = parseInt(elementStyle.marginLeft, 10) || 0;
     const marginRight = parseInt(elementStyle.marginRight, 10) || 0;
-    
+
     // Large left margin with auto right margin suggests user message
     if (marginLeft > 50 && elementStyle.marginRight === 'auto') {
       return 'user';
     }
-    
+
     // Large right margin with auto left margin suggests assistant message
     if (marginRight > 50 && elementStyle.marginLeft === 'auto') {
       return 'assistant';
     }
-    
+
     // Strategy 6: Float analysis
     const float = elementStyle.float;
     if (float === 'right') {
@@ -3609,7 +3970,7 @@ export function detectRoleByPosition(element: HTMLElement): 'user' | 'assistant'
     if (float === 'left') {
       return 'assistant';
     }
-    
+
     return null;
   } catch (error) {
     // If any positioning analysis fails, return null
@@ -3637,7 +3998,7 @@ export function extractMessageRoleWithFallback(element: HTMLElement): {
       confidence: 1.0
     };
   }
-  
+
   // Try testid-based detection (high confidence)
   const testId = element.getAttribute('data-testid');
   if (testId) {
@@ -3656,7 +4017,7 @@ export function extractMessageRoleWithFallback(element: HTMLElement): {
       };
     }
   }
-  
+
   // Try class-based detection (medium confidence)
   const className = element.className.toLowerCase();
   if (className.includes('user')) {
@@ -3673,7 +4034,7 @@ export function extractMessageRoleWithFallback(element: HTMLElement): {
       confidence: 0.7
     };
   }
-  
+
   // Try heuristic detection (lower confidence)
   const heuristicRole = detectRoleHeuristically(element);
   if (heuristicRole) {
@@ -3683,7 +4044,7 @@ export function extractMessageRoleWithFallback(element: HTMLElement): {
       confidence: 0.5
     };
   }
-  
+
   return {
     role: null,
     method: 'none',
@@ -3708,25 +4069,25 @@ export function extractMessageId(element: HTMLElement): string | null {
  */
 export function parseConversation(): ConversationMessage[] {
   ConversationPerformanceMonitor.start('parse_conversation');
-  
+
   try {
     // Try all selector strategies to find message elements
     const selectorResult = tryAllSelectorStrategies();
-    
+
     if (!selectorResult.success || !selectorResult.elements) {
       // Fallback to legacy selector for backward compatibility
       const legacyElements = document.querySelectorAll(SELECTORS.messageElements);
       if (legacyElements.length === 0) {
         throw new Error('No conversation messages found on the page using any strategy');
       }
-      
+
       console.warn('All selector strategies failed, using legacy selector');
       return parseConversationWithElements(legacyElements, 'legacy_fallback');
     }
-    
+
     console.log(`Using selector strategy: ${selectorResult.strategy}`);
     return parseConversationWithElements(selectorResult.elements, selectorResult.strategy);
-    
+
   } catch (error) {
     ConversationPerformanceMonitor.end('parse_conversation');
     console.error('Failed to parse conversation:', error);
@@ -3740,7 +4101,7 @@ export function parseConversation(): ConversationMessage[] {
  * Requirements: 1.1, 1.2, 1.3, 1.7
  */
 function parseConversationWithElements(
-  messageElements: NodeListOf<Element>, 
+  messageElements: NodeListOf<Element>,
   strategy: string
 ): ConversationMessage[] {
   try {
@@ -3748,17 +4109,17 @@ function parseConversationWithElements(
     const messages: ConversationMessage[] = new Array(messageElements.length);
     const errors: string[] = [];
     let validMessageCount = 0;
-    
+
     // Use ConversationMemoryManager for optimal batch sizing
     const optimalBatchSize = ConversationMemoryManager.getOptimalBatchSize(messageElements.length);
     const BATCH_SIZE = Math.min(optimalBatchSize, 50); // Maintain existing BATCH_SIZE=50 limit
     const totalElements = messageElements.length;
-    
+
     console.log(`Processing ${totalElements} elements with batch size ${BATCH_SIZE} using strategy: ${strategy}`);
-    
+
     for (let batchStart = 0; batchStart < totalElements; batchStart += BATCH_SIZE) {
       const batchEnd = Math.min(batchStart + BATCH_SIZE, totalElements);
-      
+
       // Memory management: check usage before processing large batches
       if (batchStart > 0 && batchStart % (BATCH_SIZE * 4) === 0) {
         const memoryUsage = ConversationMemoryManager.getApproximateMemoryUsage();
@@ -3767,26 +4128,26 @@ function parseConversationWithElements(
           ConversationMemoryManager.cleanup();
         }
       }
-      
+
       // Process current batch
       for (let i = batchStart; i < batchEnd; i++) {
         const element = messageElements[i];
-        
+
         try {
           if (!(element instanceof HTMLElement)) {
             errors.push(`Element ${i} is not an HTMLElement`);
             continue;
           }
-          
+
           // Use enhanced role extraction with fallback strategies
           const role = extractMessageRole(element);
           if (!role) {
             errors.push(`Element ${i} has no valid role (strategy: ${strategy})`);
             continue;
           }
-          
+
           let content: string;
-          
+
           // Extract content based on message role using enhanced fallback methods
           try {
             if (role === 'user') {
@@ -3808,46 +4169,46 @@ function parseConversationWithElements(
               continue;
             }
           }
-          
+
           // Skip empty messages but log them
           if (!content.trim()) {
             console.warn(`Empty ${role} message at index ${i} (strategy: ${strategy})`);
             continue;
           }
-          
+
           // Create message object and store at correct index
           messages[validMessageCount] = {
             role,
             content: content.trim()
             // Note: timestamp is optional and not available from DOM structure
           };
-          
+
           validMessageCount++;
         } catch (error) {
           errors.push(`Error processing message ${i}: ${error instanceof Error ? error.message : 'Unknown error'}`);
         }
       }
-      
+
       // Note: Yielding control would require async function, 
       // but DOM parsing should be synchronous for Chrome extension compatibility
       // For very large conversations, we rely on batch processing instead
     }
-    
+
     // Trim array to actual size and clean up unused slots
     const finalMessages = messages.slice(0, validMessageCount);
-    
+
     // Log parsing results with strategy information
     if (errors.length > 0) {
       console.warn(`DOM parsing encountered ${errors.length} errors using strategy '${strategy}':`, errors.slice(0, 5)); // Log first 5 errors
     }
-    
+
     if (finalMessages.length === 0) {
       throw new Error(`No valid conversation messages could be extracted using strategy '${strategy}'`);
     }
-    
+
     const duration = ConversationPerformanceMonitor.end('parse_conversation');
     console.log(`Successfully parsed ${finalMessages.length} messages using strategy '${strategy}' (${errors.length} errors, ${duration.toFixed(2)}ms)`);
-    
+
     // Log parsing session summary with DOMParsingLogger
     // Requirements: 1.5, 1.6
     DOMParsingLogger.logParsingSession(
@@ -3857,9 +4218,9 @@ function parseConversationWithElements(
       duration,
       errors
     );
-    
+
     return finalMessages;
-    
+
   } catch (error) {
     console.error('Failed to parse conversation with elements:', error);
     throw new Error(`DOM parsing with elements failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -3873,7 +4234,7 @@ function parseConversationWithElements(
  */
 export function parseConversationWithFallback(): ConversationMessage[] {
   ConversationPerformanceMonitor.start('parse_conversation_fallback');
-  
+
   try {
     // Try primary parsing
     try {
@@ -3883,16 +4244,16 @@ export function parseConversationWithFallback(): ConversationMessage[] {
     } catch (primaryError) {
       console.warn('Primary parsing failed, attempting fallback collection:', primaryError);
     }
-    
+
     // Fallback: Try to collect elements using different approaches
     const fallbackElements = collectElementsWithFallback();
-    
+
     if (fallbackElements.length === 0) {
       throw new Error('No conversation elements could be collected using any method');
     }
-    
+
     console.log(`Fallback collection found ${fallbackElements.length} potential message elements`);
-    
+
     // Convert to NodeListOf<Element> for compatibility
     const elementArray = Array.from(fallbackElements);
     const nodeList = {
@@ -3903,11 +4264,11 @@ export function parseConversationWithFallback(): ConversationMessage[] {
       },
       [Symbol.iterator]: () => elementArray[Symbol.iterator]()
     } as unknown as NodeListOf<Element>;
-    
+
     const result = parseConversationWithElements(nodeList, 'fallback_collection');
     ConversationPerformanceMonitor.end('parse_conversation_fallback');
     return result;
-    
+
   } catch (error) {
     ConversationPerformanceMonitor.end('parse_conversation_fallback');
     console.error('All parsing methods failed:', error);
@@ -3921,7 +4282,7 @@ export function parseConversationWithFallback(): ConversationMessage[] {
  */
 function collectElementsWithFallback(): Element[] {
   const collectedElements: Element[] = [];
-  
+
   // Strategy 1: Try each selector strategy individually
   for (const strategy of SELECTOR_STRATEGIES) {
     try {
@@ -3934,7 +4295,7 @@ function collectElementsWithFallback(): Element[] {
       console.warn(`Fallback collection failed for strategy '${strategy.name}':`, error);
     }
   }
-  
+
   // Strategy 2: Generic element collection based on common patterns
   if (collectedElements.length === 0) {
     const genericSelectors = [
@@ -3944,7 +4305,7 @@ function collectElementsWithFallback(): Element[] {
       'div[data-testid]',
       'div[data-message]'
     ];
-    
+
     for (const selector of genericSelectors) {
       try {
         const elements = document.querySelectorAll(selector);
@@ -3954,7 +4315,7 @@ function collectElementsWithFallback(): Element[] {
             const text = element.textContent?.trim() || '';
             return text.length > 10; // Minimum content length
           });
-          
+
           if (filteredElements.length > 0) {
             collectedElements.push(...filteredElements);
             console.log(`Generic collection: selector '${selector}' found ${filteredElements.length} potential elements`);
@@ -3966,10 +4327,10 @@ function collectElementsWithFallback(): Element[] {
       }
     }
   }
-  
+
   // Remove duplicates based on element reference
   const uniqueElements = Array.from(new Set(collectedElements));
-  
+
   console.log(`Fallback collection completed: ${uniqueElements.length} unique elements collected`);
   return uniqueElements;
 }
@@ -3983,7 +4344,7 @@ export function validateChatGPTPage(): boolean {
   if (window.location.hostname.indexOf('chatgpt.com') === -1) {
     return false;
   }
-  
+
   // Check for presence of conversation elements
   const messageElements = document.querySelectorAll(SELECTORS.messageElements);
   return messageElements.length > 0;
@@ -4004,23 +4365,23 @@ export function getConversationStats(): {
   performanceMetrics: Record<string, number>;
 } {
   ConversationPerformanceMonitor.start('conversation_stats');
-  
+
   // Try all selector strategies and log results
   const strategyResults: SelectorStrategyLog[] = [];
   let successfulStrategy: string = 'none';
   let totalMessages = 0;
   let userMessages = 0;
   let assistantMessages = 0;
-  
+
   // Test each strategy and collect detailed results
   for (const strategy of SELECTOR_STRATEGIES) {
     const strategyLog = testSelectorStrategy(strategy);
     strategyResults.push(strategyLog);
-    
+
     if (strategyLog.success && successfulStrategy === 'none') {
       successfulStrategy = strategy.name;
       totalMessages = strategyLog.elementsFound;
-      
+
       // Count user and assistant messages using the successful strategy
       try {
         const userElements = trySelectorsAll(strategy.selectors.userMessages);
@@ -4032,17 +4393,17 @@ export function getConversationStats(): {
       }
     }
   }
-  
+
   // Fallback to legacy selectors if all strategies failed
   if (successfulStrategy === 'none') {
     const legacyUserElements = document.querySelectorAll(SELECTORS.userMessages);
     const legacyAssistantElements = document.querySelectorAll(SELECTORS.assistantMessages);
-    
+
     userMessages = legacyUserElements.length;
     assistantMessages = legacyAssistantElements.length;
     totalMessages = userMessages + assistantMessages;
     successfulStrategy = 'legacy_fallback';
-    
+
     // Log legacy fallback usage
     strategyResults.push({
       strategyName: 'legacy_fallback',
@@ -4057,9 +4418,9 @@ export function getConversationStats(): {
       }
     });
   }
-  
+
   const duration = ConversationPerformanceMonitor.end('conversation_stats');
-  
+
   // Enhanced debug logging for detailed information
   // Requirements: 1.5, 1.6
   console.log('🔍 Enhanced Selector Strategy Analysis:', {
@@ -4085,12 +4446,12 @@ export function getConversationStats(): {
     })),
     performanceMetrics: {
       totalAnalysisTime: `${duration.toFixed(2)}ms`,
-      averageStrategyTime: strategyResults.length > 0 
+      averageStrategyTime: strategyResults.length > 0
         ? `${(strategyResults.reduce((sum, r) => sum + r.performanceMs, 0) / strategyResults.length).toFixed(2)}ms`
         : '0ms'
     }
   });
-  
+
   // Log detailed error information if any strategies failed
   const failedStrategies = strategyResults.filter(r => !r.success);
   if (failedStrategies.length > 0) {
@@ -4100,7 +4461,7 @@ export function getConversationStats(): {
       testedSelectors: r.selectors.messageElements
     })));
   }
-  
+
   // Log successful strategy details for debugging
   if (successfulStrategy !== 'none') {
     const successfulStrategyResult = strategyResults.find(r => r.strategyName === successfulStrategy);
@@ -4113,7 +4474,7 @@ export function getConversationStats(): {
       });
     }
   }
-  
+
   return {
     totalMessages,
     userMessages,
@@ -4155,7 +4516,7 @@ export function getDebugInfo(): {
     title: document.title,
     domain: window.location.hostname
   };
-  
+
   // Analyze DOM state
   const isValidPage = validateChatGPTPage();
   const stats = getConversationStats();
@@ -4164,20 +4525,20 @@ export function getDebugInfo(): {
     hasConversationContent: stats.hasContent,
     totalElements: document.querySelectorAll('*').length
   };
-  
+
   // Get strategy analysis
   const strategyAnalysis = {
     availableStrategies: SELECTOR_STRATEGIES.map(s => s.name),
     lastSuccessfulStrategy: stats.detectionMethod,
     strategyResults: stats.strategyResults
   };
-  
+
   // Get performance metrics
   const performanceMetrics = ConversationPerformanceMonitor.getMetrics();
-  
+
   // Get recent logs
   const recentLogs = DOMParsingLogger.getLogs().slice(-10); // Last 10 logs
-  
+
   const debugInfo = {
     currentPage,
     domState,
@@ -4185,10 +4546,10 @@ export function getDebugInfo(): {
     performanceMetrics,
     recentLogs
   };
-  
+
   // Log debug info to console for easy access
   console.log('🐛 DOM Parser Debug Information:', debugInfo);
-  
+
   return debugInfo;
 }
 
@@ -4218,7 +4579,7 @@ export function testSelectorStrategy(strategy: SelectorStrategy): SelectorStrate
   const errors: string[] = [];
   let elementsFound = 0;
   let success = false;
-  
+
   try {
     // Test message elements selector
     const elements = trySelectorsAll(strategy.selectors.messageElements);
@@ -4228,7 +4589,7 @@ export function testSelectorStrategy(strategy: SelectorStrategy): SelectorStrate
     } else {
       errors.push('No message elements found');
     }
-    
+
     // Test individual selectors for detailed logging
     for (const selector of strategy.selectors.messageElements) {
       try {
@@ -4240,14 +4601,14 @@ export function testSelectorStrategy(strategy: SelectorStrategy): SelectorStrate
         errors.push(`Selector '${selector}' failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
       }
     }
-    
+
   } catch (error) {
     errors.push(`Strategy test failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
-  
+
   const endTime = performance.now();
   const performanceMs = endTime - startTime;
-  
+
   return {
     strategyName: strategy.name,
     success,
@@ -4270,14 +4631,14 @@ export function testSelectorStrategy(strategy: SelectorStrategy): SelectorStrate
 export class DOMParsingLogger {
   private static logs: DOMParsingLog[] = [];
   private static readonly MAX_LOGS = 100; // Limit log storage for memory management
-  
+
   /**
    * Log selector strategy success/failure
    */
   static logSelectorStrategy(
-    strategy: string, 
-    success: boolean, 
-    elementsFound: number, 
+    strategy: string,
+    success: boolean,
+    elementsFound: number,
     duration: number,
     errors: string[] = []
   ): void {
@@ -4291,16 +4652,16 @@ export class DOMParsingLogger {
       errors: [...errors],
       performanceMetrics: ConversationPerformanceMonitor.getMetrics()
     };
-    
+
     this.addLog(log);
-    
+
     if (success) {
       console.log(`✅ Selector strategy '${strategy}' succeeded: ${elementsFound} elements in ${duration.toFixed(2)}ms`);
     } else {
       console.warn(`❌ Selector strategy '${strategy}' failed in ${duration.toFixed(2)}ms:`, errors);
     }
   }
-  
+
   /**
    * Log content extraction attempts
    */
@@ -4321,16 +4682,16 @@ export class DOMParsingLogger {
       errors: [...errors],
       performanceMetrics: ConversationPerformanceMonitor.getMetrics()
     };
-    
+
     this.addLog(log);
-    
+
     if (success) {
       console.log(`✅ ${messageType} content extracted via '${method}': ${contentLength} chars`);
     } else {
       console.warn(`❌ ${messageType} content extraction failed via '${method}':`, errors);
     }
   }
-  
+
   /**
    * Log parsing session summary
    */
@@ -4352,31 +4713,31 @@ export class DOMParsingLogger {
       performanceMetrics: ConversationPerformanceMonitor.getMetrics(),
       success: successfulMessages > 0
     };
-    
+
     this.addLog(log);
-    
+
     const successRate = totalMessages > 0 ? (successfulMessages / totalMessages * 100).toFixed(1) : '0';
     console.log(`📊 Parsing session completed: ${successfulMessages}/${totalMessages} messages (${successRate}%) using '${strategy}' in ${duration.toFixed(2)}ms`);
-    
+
     if (errors.length > 0) {
       console.warn(`⚠️ Session errors (${errors.length}):`, errors.slice(0, 3)); // Show first 3 errors
     }
   }
-  
+
   /**
    * Get all logs for debugging
    */
   static getLogs(): DOMParsingLog[] {
     return [...this.logs];
   }
-  
+
   /**
    * Get logs filtered by type
    */
   static getLogsByType(type: DOMParsingLog['type']): DOMParsingLog[] {
     return this.logs.filter(log => log.type === type);
   }
-  
+
   /**
    * Clear all logs
    */
@@ -4384,7 +4745,7 @@ export class DOMParsingLogger {
     this.logs = [];
     console.log('🧹 DOM parsing logs cleared');
   }
-  
+
   /**
    * Get parsing statistics from logs
    */
@@ -4396,26 +4757,26 @@ export class DOMParsingLogger {
   } {
     const sessionLogs = this.getLogsByType('parsing_session');
     const strategyLogs = this.getLogsByType('selector_strategy');
-    
+
     const successfulStrategies = strategyLogs
       .filter(log => log.success)
       .map(log => log.strategy || 'unknown');
-    
+
     const averagePerformance = sessionLogs.length > 0
       ? sessionLogs.reduce((sum, log) => sum + (log.duration || 0), 0) / sessionLogs.length
       : 0;
-    
+
     const allErrors = this.logs.flatMap(log => log.errors || []);
     const errorCounts = allErrors.reduce((counts, error) => {
       counts[error] = (counts[error] || 0) + 1;
       return counts;
     }, {} as Record<string, number>);
-    
+
     const commonErrors = Object.entries(errorCounts)
       .sort(([, a], [, b]) => b - a)
       .slice(0, 5)
       .map(([error]) => error);
-    
+
     return {
       totalSessions: sessionLogs.length,
       successfulStrategies: [...new Set(successfulStrategies)],
@@ -4423,13 +4784,13 @@ export class DOMParsingLogger {
       commonErrors
     };
   }
-  
+
   /**
    * Add log with memory management
    */
   private static addLog(log: DOMParsingLog): void {
     this.logs.push(log);
-    
+
     // Maintain log limit for memory management
     if (this.logs.length > this.MAX_LOGS) {
       this.logs = this.logs.slice(-this.MAX_LOGS);
@@ -4471,7 +4832,7 @@ export function isConversationLoaded(): boolean {
 export class ConversationMemoryManager {
   private static readonly MAX_BATCH_SIZE = 100;
   private static readonly MEMORY_THRESHOLD_MB = 50;
-  
+
   /**
    * Check current memory usage (approximate)
    */
@@ -4482,24 +4843,24 @@ export class ConversationMemoryManager {
     }
     return 0;
   }
-  
+
   /**
    * Determine optimal batch size based on conversation size and memory
    */
   static getOptimalBatchSize(totalMessages: number): number {
     const memoryUsage = this.getApproximateMemoryUsage();
-    
+
     if (memoryUsage > this.MEMORY_THRESHOLD_MB) {
       return Math.min(25, this.MAX_BATCH_SIZE);
     }
-    
+
     if (totalMessages > 500) {
       return Math.min(50, this.MAX_BATCH_SIZE);
     }
-    
+
     return this.MAX_BATCH_SIZE;
   }
-  
+
   /**
    * Force garbage collection if available (Chrome DevTools)
    */
@@ -4509,7 +4870,7 @@ export class ConversationMemoryManager {
       window.gc();
     }
   }
-  
+
   /**
    * Clean up large objects and force memory cleanup
    */
@@ -4524,7 +4885,7 @@ export class ConversationMemoryManager {
 export class ConversationPerformanceMonitor {
   private static startTime: number = 0;
   private static metrics: Map<string, number> = new Map();
-  
+
   /**
    * Start performance monitoring
    */
@@ -4532,7 +4893,7 @@ export class ConversationPerformanceMonitor {
     this.startTime = performance.now();
     this.metrics.set(`${operation}_start`, this.startTime);
   }
-  
+
   /**
    * End performance monitoring and log results
    */
@@ -4540,18 +4901,18 @@ export class ConversationPerformanceMonitor {
     const endTime = performance.now();
     const duration = endTime - this.startTime;
     this.metrics.set(`${operation}_duration`, duration);
-    
+
     console.log(`Performance: ${operation} completed in ${duration.toFixed(2)}ms`);
     return duration;
   }
-  
+
   /**
    * Get all performance metrics
    */
   static getMetrics(): Record<string, number> {
     return Object.fromEntries(this.metrics);
   }
-  
+
   /**
    * Clear all metrics
    */
