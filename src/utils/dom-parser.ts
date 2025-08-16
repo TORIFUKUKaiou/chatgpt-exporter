@@ -945,81 +945,259 @@ function restorePreservedCodeBlocks(markdown: string, placeholders: Map<string, 
 }
 
 /**
- * Convert HTML tables to Markdown table format
- * Requirements: 3.21-3.25 - Table conversion support
+ * Enhanced HTML tables to Markdown table format conversion
+ * Requirements: 3.21-3.25 - Comprehensive table conversion support
+ * 
+ * Enhancements for Task 3.8:
+ * - Improved header detection (th elements and thead/tbody structure)
+ * - Enhanced special character escaping (pipe characters, newlines)
+ * - Robust cell content processing with HTML element handling
+ * - Better integration with extractFromContentElements
+ * - Comprehensive error handling and fallback mechanisms
  */
 function convertTablesToMarkdown(html: string): string {
   return html.replace(/<table[^>]*>([\s\S]*?)<\/table>/gi, (match, tableContent) => {
     try {
-      // Extract table rows
-      const rows: string[][] = [];
-      let isHeaderRow = true;
+      // Enhanced table parsing with better structure detection
+      const rows: Array<{ cells: string[]; isHeader: boolean }> = [];
+      let hasExplicitHeaders = false;
 
-      // Process table rows
+      // First pass: detect if table has explicit header structure
+      const hasTheadTbody = /<thead[^>]*>/.test(tableContent) || /<tbody[^>]*>/.test(tableContent);
+      const hasThElements = /<th[^>]*>/.test(tableContent);
+      hasExplicitHeaders = hasTheadTbody || hasThElements;
+
+      // Process table rows with enhanced header detection
       tableContent.replace(/<tr[^>]*>([\s\S]*?)<\/tr>/gi, (rowMatch: string, rowContent: string) => {
         const cells: string[] = [];
+        let isHeaderRow = false;
 
-        // Extract cells (th or td)
+        // Check if this row is in thead or contains th elements
+        const parentThead = tableContent.substring(0, tableContent.indexOf(rowMatch)).includes('<thead');
+        const containsThElements = /<th[^>]*>/.test(rowContent);
+        isHeaderRow = parentThead || containsThElements;
+
+        // Extract cells with enhanced processing
         rowContent.replace(/<(th|td)[^>]*>([\s\S]*?)<\/\1>/gi, (cellMatch: string, cellType: string, cellContent: string) => {
-          // Clean cell content
-          let cleanContent = cellContent
-            .replace(/<br\s*\/?>/gi, ' ') // Convert line breaks to spaces in tables
-            .replace(/\n/g, ' ') // Convert newlines to spaces in tables
-            .replace(/<[^>]*>/g, '') // Remove HTML tags
-            .replace(/\|/g, '\\|') // Escape pipe characters
-            .replace(/\s+/g, ' ') // Normalize whitespace
-            .trim();
-
-          // Decode HTML entities
-          cleanContent = cleanContent
-            .replace(/&nbsp;/g, ' ')
-            .replace(/&amp;/g, '&')
-            .replace(/&lt;/g, '<')
-            .replace(/&gt;/g, '>')
-            .replace(/&quot;/g, '"');
-
-          cells.push(cleanContent || ' '); // Ensure non-empty cells
+          // Enhanced cell content processing
+          let cleanContent = processTableCellContent(cellContent);
+          cells.push(cleanContent);
           return cellMatch;
         });
 
         if (cells.length > 0) {
-          rows.push(cells);
+          rows.push({ cells, isHeader: isHeaderRow });
         }
 
         return rowMatch;
       });
 
       if (rows.length === 0) {
+        console.warn('No table rows found, returning original HTML');
         return match; // Return original if no rows found
       }
 
-      // Generate Markdown table
-      let markdownTable = '';
-
-      // Add header row
-      if (rows.length > 0 && rows[0]) {
-        markdownTable += '| ' + rows[0].join(' | ') + ' |\n';
-
-        // Add separator row
-        const separators = rows[0].map(() => '---');
-        markdownTable += '| ' + separators.join(' | ') + ' |\n';
-
-        // Add data rows
-        for (let i = 1; i < rows.length; i++) {
-          const row = rows[i];
-          if (row) {
-            markdownTable += '| ' + row.join(' | ') + ' |\n';
-          }
-        }
-      }
-
-      return '\n' + markdownTable + '\n';
+      // Enhanced Markdown table generation
+      return generateMarkdownTable(rows, hasExplicitHeaders);
 
     } catch (error) {
-      console.warn('Table conversion failed:', error);
-      return match; // Return original table HTML if conversion fails
+      console.error('Enhanced table conversion failed:', error);
+      // Fallback to basic table conversion
+      return fallbackTableConversion(tableContent);
     }
   });
+}
+
+/**
+ * Process table cell content with comprehensive cleaning and escaping
+ * Requirements: 3.24, 3.25 - Special character escaping and newline handling
+ */
+function processTableCellContent(cellContent: string): string {
+  let cleanContent = cellContent;
+
+  // Step 1: Convert HTML elements to text while preserving meaning
+  // Handle common HTML elements that might appear in table cells
+  cleanContent = cleanContent
+    .replace(/<strong[^>]*>(.*?)<\/strong>/gi, '**$1**') // Preserve bold formatting
+    .replace(/<b[^>]*>(.*?)<\/b>/gi, '**$1**')
+    .replace(/<em[^>]*>(.*?)<\/em>/gi, '*$1*') // Preserve italic formatting
+    .replace(/<i[^>]*>(.*?)<\/i>/gi, '*$1*')
+    .replace(/<code[^>]*>(.*?)<\/code>/gi, '`$1`') // Preserve code formatting
+    .replace(/<a[^>]*href=["']([^"']*)["'][^>]*>(.*?)<\/a>/gi, '[$2]($1)'); // Preserve links
+
+  // Step 2: Handle line breaks and newlines (Requirement 3.25)
+  cleanContent = cleanContent
+    .replace(/<br\s*\/?>/gi, ' ') // Convert <br> tags to spaces in tables
+    .replace(/\r?\n/g, ' ') // Convert actual newlines to spaces
+    .replace(/\s+/g, ' '); // Normalize multiple spaces to single space
+
+  // Step 3: Remove remaining HTML tags
+  cleanContent = cleanContent.replace(/<[^>]*>/g, '');
+
+  // Step 4: Comprehensive HTML entity decoding
+  cleanContent = decodeTableCellEntities(cleanContent);
+
+  // Step 5: Escape special characters for Markdown table compatibility (Requirement 3.24)
+  cleanContent = cleanContent
+    .replace(/\|/g, '\\|') // Escape pipe characters - critical for table structure
+    .trim();
+
+  // Step 6: Ensure non-empty cells (minimum space for empty cells)
+  return cleanContent || ' '; // Use single space for empty cells to maintain table structure
+}
+
+/**
+ * Decode HTML entities specifically for table cell content
+ * Requirements: 3.24 - Comprehensive entity handling
+ */
+function decodeTableCellEntities(text: string): string {
+  // Enhanced entity map for table cells
+  const entityMap = new Map([
+    ['&nbsp;', ' '],
+    ['&amp;', '&'],
+    ['&lt;', '<'],
+    ['&gt;', '>'],
+    ['&quot;', '"'],
+    ['&#39;', "'"],
+    ['&#x27;', "'"],
+    ['&#x2F;', '/'],
+    ['&apos;', "'"],
+    ['&cent;', '¢'],
+    ['&pound;', '£'],
+    ['&yen;', '¥'],
+    ['&euro;', '€'],
+    ['&copy;', '©'],
+    ['&reg;', '®'],
+    ['&trade;', '™']
+  ]);
+
+  let decoded = text;
+  for (const [entity, replacement] of entityMap) {
+    decoded = decoded.replace(new RegExp(entity, 'g'), replacement);
+  }
+
+  // Handle numeric entities
+  decoded = decoded.replace(/&#(\d+);/g, (match, num) => {
+    try {
+      return String.fromCharCode(parseInt(num, 10));
+    } catch (error) {
+      return match; // Return original if conversion fails
+    }
+  });
+
+  // Handle hex entities
+  decoded = decoded.replace(/&#x([0-9a-fA-F]+);/g, (match, hex) => {
+    try {
+      return String.fromCharCode(parseInt(hex, 16));
+    } catch (error) {
+      return match; // Return original if conversion fails
+    }
+  });
+
+  return decoded;
+}
+
+/**
+ * Generate Markdown table from processed rows
+ * Requirements: 3.21, 3.22, 3.23 - Table structure generation
+ */
+function generateMarkdownTable(rows: Array<{ cells: string[]; isHeader: boolean }>, hasExplicitHeaders: boolean): string {
+  if (rows.length === 0) {
+    return '';
+  }
+
+  let markdownTable = '';
+  let headerProcessed = false;
+
+  // Determine maximum column count for consistent table structure
+  const maxColumns = Math.max(...rows.map(row => row.cells.length));
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row) continue; // Skip undefined rows
+    
+    // Pad row to maximum column count
+    const paddedCells = [...row.cells];
+    while (paddedCells.length < maxColumns) {
+      paddedCells.push(' '); // Add empty cells
+    }
+
+    // Format as Markdown table row
+    const markdownRow = `| ${paddedCells.join(' | ')} |`;
+    markdownTable += markdownRow + '\n';
+
+    // Add separator row after first row (header) or after explicit header rows
+    const shouldAddSeparator = !headerProcessed && (
+      i === 0 || // Always add separator after first row
+      (hasExplicitHeaders && row.isHeader) // Or after explicit header rows
+    );
+    
+    if (shouldAddSeparator) {
+      const separators = Array(maxColumns).fill('---');
+      const separatorRow = `| ${separators.join(' | ')} |`;
+      markdownTable += separatorRow + '\n';
+      headerProcessed = true;
+    }
+  }
+
+  return '\n' + markdownTable + '\n';
+}
+
+/**
+ * Fallback table conversion for error cases
+ * Provides basic table conversion when enhanced processing fails
+ */
+function fallbackTableConversion(tableContent: string): string {
+  try {
+    console.warn('Using fallback table conversion');
+    
+    // Simple row extraction
+    const rows: string[][] = [];
+    tableContent.replace(/<tr[^>]*>([\s\S]*?)<\/tr>/gi, (rowMatch: string, rowContent: string) => {
+      const cells: string[] = [];
+      rowContent.replace(/<(th|td)[^>]*>([\s\S]*?)<\/\1>/gi, (cellMatch: string, cellType: string, cellContent: string) => {
+        // Basic cleaning
+        let cleanContent = cellContent
+          .replace(/<[^>]*>/g, '') // Remove all HTML tags
+          .replace(/\|/g, '\\|') // Escape pipes
+          .replace(/\s+/g, ' ') // Normalize whitespace
+          .trim();
+        
+        cells.push(cleanContent || ' ');
+        return cellMatch;
+      });
+      
+      if (cells.length > 0) {
+        rows.push(cells);
+      }
+      return rowMatch;
+    });
+
+    if (rows.length === 0) {
+      return ''; // Return empty string if no rows found
+    }
+
+    // Generate basic markdown table
+    let markdownTable = '';
+    if (rows[0]) {
+      markdownTable += '| ' + rows[0].join(' | ') + ' |\n';
+      const separators = rows[0].map(() => '---');
+      markdownTable += '| ' + separators.join(' | ') + ' |\n';
+      
+      for (let i = 1; i < rows.length; i++) {
+        const row = rows[i];
+        if (row) {
+          markdownTable += '| ' + row.join(' | ') + ' |\n';
+        }
+      }
+    }
+
+    return '\n' + markdownTable + '\n';
+
+  } catch (fallbackError) {
+    console.error('Fallback table conversion also failed:', fallbackError);
+    return ''; // Return empty string as last resort
+  }
 }
 
 /**
@@ -3432,98 +3610,189 @@ function extractFromParagraphs(paragraphs: NodeListOf<Element>): {
 }
 
 /**
- * Convert HTML table element to Markdown table format
+ * Enhanced HTML table element to Markdown table format conversion
  * Requirements: 3.21, 3.22, 3.23, 3.24, 3.25
+ * 
+ * Enhanced for Task 3.8 with improved:
+ * - Header detection (th elements, thead/tbody structure)
+ * - Cell content processing with HTML element preservation
+ * - Special character escaping and entity handling
+ * - Integration with extractFromContentElements function
  */
 function convertTableToMarkdown(tableElement: Element): string {
-  const brTagRegex = /<br\s*\/?>/gi;
-  const htmlTagRegex = /<[^>]*>/g;
-  const entityMap = new Map([
-    ['&nbsp;', ' '],
-    ['&amp;', '&'],
-    ['&lt;', '<'],
-    ['&gt;', '>'],
-    ['&quot;', '"'],
-    ['&#39;', "'"],
-    ['&#x27;', "'"],
-    ['&#x2F;', '/']
-  ]);
-
-  const rows = tableElement.querySelectorAll('tr');
-  if (rows.length === 0) {
-    return '';
-  }
-
-  const tableRows: string[] = [];
-  let hasHeader = false;
-
-  rows.forEach((row, rowIndex) => {
-    const cells = row.querySelectorAll('td, th');
-    const cellTexts: string[] = [];
-
-    // Check if this row contains header cells
-    const isHeaderRow = row.querySelector('th') !== null;
-    if (isHeaderRow && rowIndex === 0) {
-      hasHeader = true;
+  try {
+    const rows = tableElement.querySelectorAll('tr');
+    if (rows.length === 0) {
+      console.warn('Table element contains no rows');
+      return '';
     }
 
-    cells.forEach(cell => {
-      let cellText = cell.innerHTML;
+    const tableRows: Array<{ content: string; isHeader: boolean }> = [];
+    let hasExplicitHeaders = false;
 
-      // Convert <br> tags to spaces (Markdown tables don't support line breaks)
-      cellText = cellText.replace(brTagRegex, ' ');
+    // Enhanced header detection
+    const hasTheadSection = tableElement.querySelector('thead') !== null;
+    const hasTbodySection = tableElement.querySelector('tbody') !== null;
+    const hasThElements = tableElement.querySelector('th') !== null;
+    hasExplicitHeaders = hasTheadSection || hasTbodySection || hasThElements;
 
-      // Remove HTML tags while preserving content
-      cellText = cellText.replace(htmlTagRegex, '');
+    // Process each row with enhanced logic
+    rows.forEach((row, rowIndex) => {
+      const cells = row.querySelectorAll('td, th');
+      const cellTexts: string[] = [];
 
-      // Clean up whitespace and decode HTML entities
-      cellText = cellText.trim();
+      // Enhanced header row detection
+      const isInThead = row.closest('thead') !== null;
+      const containsThElements = row.querySelector('th') !== null;
+      const isHeaderRow = isInThead || containsThElements || (!hasExplicitHeaders && rowIndex === 0);
 
-      // Use Map for faster entity replacement
-      for (const [entity, replacement] of entityMap) {
-        cellText = cellText.replace(new RegExp(entity, 'g'), replacement);
+      // Process each cell with enhanced content handling
+      cells.forEach(cell => {
+        const processedContent = processTableCellContentFromElement(cell);
+        cellTexts.push(processedContent);
+      });
+
+      if (cellTexts.length > 0) {
+        // Format as Markdown table row
+        const markdownRow = `| ${cellTexts.join(' | ')} |`;
+        tableRows.push({ content: markdownRow, isHeader: isHeaderRow });
       }
-
-      // Escape pipe characters for Markdown table compatibility
-      cellText = cellText.replace(/\|/g, '\\|');
-
-      // Replace newlines with spaces (Markdown tables don't support multi-line cells)
-      cellText = cellText.replace(/\n/g, ' ');
-
-      // Trim excessive whitespace
-      cellText = cellText.replace(/\s+/g, ' ').trim();
-
-      cellTexts.push(cellText || ' '); // Ensure empty cells have at least a space
     });
 
-    if (cellTexts.length > 0) {
-      // Format as Markdown table row
-      const markdownRow = `| ${cellTexts.join(' | ')} |`;
-      tableRows.push(markdownRow);
-
-      // Add separator row after header
-      if (isHeaderRow && rowIndex === 0) {
-        const separatorCells = cellTexts.map(() => '---');
-        const separatorRow = `| ${separatorCells.join(' | ')} |`;
-        tableRows.push(separatorRow);
-      }
+    if (tableRows.length === 0) {
+      console.warn('No valid table rows processed');
+      return '';
     }
-  });
 
-  // If no header was detected but we have rows, treat first row as header
-  if (!hasHeader && tableRows.length > 0) {
-    // Insert separator after first row
-    const firstRow = tableRows[0];
-    if (firstRow) {
-      const pipeMatches = firstRow.match(/\|/g);
-      const firstRowCellCount = pipeMatches ? pipeMatches.length - 1 : 1;
-      const separatorCells = Array(firstRowCellCount).fill('---');
+    // Generate final Markdown table with proper header handling
+    return generateFinalMarkdownTable(tableRows, hasExplicitHeaders);
+
+  } catch (error) {
+    console.error('Enhanced table element conversion failed:', error);
+    // Fallback to basic conversion
+    return fallbackElementTableConversion(tableElement);
+  }
+}
+
+/**
+ * Process table cell content from DOM element with comprehensive handling
+ * Requirements: 3.24, 3.25 - Enhanced cell content processing
+ */
+function processTableCellContentFromElement(cell: Element): string {
+  try {
+    let cellContent = cell.innerHTML;
+
+    // Step 1: Preserve important HTML formatting before removing tags
+    cellContent = cellContent
+      .replace(/<strong[^>]*>(.*?)<\/strong>/gi, '**$1**')
+      .replace(/<b[^>]*>(.*?)<\/b>/gi, '**$1**')
+      .replace(/<em[^>]*>(.*?)<\/em>/gi, '*$1*')
+      .replace(/<i[^>]*>(.*?)<\/i>/gi, '*$1*')
+      .replace(/<code[^>]*>(.*?)<\/code>/gi, '`$1`')
+      .replace(/<a[^>]*href=["']([^"']*)["'][^>]*>(.*?)<\/a>/gi, '[$2]($1)');
+
+    // Step 2: Handle line breaks and newlines (Requirement 3.25)
+    cellContent = cellContent
+      .replace(/<br\s*\/?>/gi, ' ') // Convert <br> to spaces
+      .replace(/\r?\n/g, ' ') // Convert newlines to spaces
+      .replace(/\s+/g, ' '); // Normalize whitespace
+
+    // Step 3: Remove remaining HTML tags
+    cellContent = cellContent.replace(/<[^>]*>/g, '');
+
+    // Step 4: Decode HTML entities
+    cellContent = decodeTableCellEntities(cellContent);
+
+    // Step 5: Escape special characters (Requirement 3.24)
+    cellContent = cellContent
+      .replace(/\|/g, '\\|') // Escape pipe characters
+      .trim();
+
+    // Step 6: Ensure non-empty cells
+    return cellContent || ' '; // Use single space for empty cells
+
+  } catch (error) {
+    console.warn('Cell content processing failed, using fallback:', error);
+    // Fallback to basic text content
+    const textContent = cell.textContent || '';
+    return textContent.replace(/\|/g, '\\|').trim() || ' ';
+  }
+}
+
+/**
+ * Generate final Markdown table from processed rows
+ * Requirements: 3.21, 3.22, 3.23 - Table structure generation
+ */
+function generateFinalMarkdownTable(tableRows: Array<{ content: string; isHeader: boolean }>, hasExplicitHeaders: boolean): string {
+  const result: string[] = [];
+  let headerProcessed = false;
+
+  for (let i = 0; i < tableRows.length; i++) {
+    const row = tableRows[i];
+    if (!row) continue; // Skip undefined rows
+    
+    result.push(row.content);
+
+    // Add separator row after header
+    const shouldAddSeparator = !headerProcessed && (
+      i === 0 || // Always add separator after first row
+      (hasExplicitHeaders && row.isHeader) // Or after explicit header rows
+    );
+
+    if (shouldAddSeparator) {
+      // Extract column count from the row
+      const pipeMatches = row.content.match(/\|/g);
+      const columnCount = pipeMatches ? pipeMatches.length - 1 : 1;
+      const separatorCells = Array(columnCount).fill('---');
       const separatorRow = `| ${separatorCells.join(' | ')} |`;
-      tableRows.splice(1, 0, separatorRow);
+      result.push(separatorRow);
+      headerProcessed = true;
     }
   }
 
-  return tableRows.join('\n');
+  return result.join('\n');
+}
+
+/**
+ * Fallback table conversion for DOM elements when enhanced processing fails
+ */
+function fallbackElementTableConversion(tableElement: Element): string {
+  try {
+    console.warn('Using fallback DOM element table conversion');
+    
+    const rows = tableElement.querySelectorAll('tr');
+    const tableRows: string[] = [];
+
+    rows.forEach((row, rowIndex) => {
+      const cells = row.querySelectorAll('td, th');
+      const cellTexts: string[] = [];
+
+      cells.forEach(cell => {
+        let cellText = cell.textContent || '';
+        cellText = cellText
+          .replace(/\|/g, '\\|') // Escape pipes
+          .replace(/\s+/g, ' ') // Normalize whitespace
+          .trim();
+        cellTexts.push(cellText || ' ');
+      });
+
+      if (cellTexts.length > 0) {
+        tableRows.push(`| ${cellTexts.join(' | ')} |`);
+        
+        // Add separator after first row
+        if (rowIndex === 0) {
+          const separators = cellTexts.map(() => '---');
+          tableRows.push(`| ${separators.join(' | ')} |`);
+        }
+      }
+    });
+
+    return tableRows.join('\n');
+
+  } catch (fallbackError) {
+    console.error('Fallback DOM element table conversion failed:', fallbackError);
+    return ''; // Return empty string as last resort
+  }
 }
 
 /**
