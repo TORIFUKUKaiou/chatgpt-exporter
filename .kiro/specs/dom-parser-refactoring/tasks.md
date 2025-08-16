@@ -1,600 +1,313 @@
-# DOM Parser Refactoring Implementation Tasks
+# DOM Parser Refactoring Implementation Tasks - Phase 1: Simple File Splitting
 
 ## 🎯 Overview
 
-Transform the monolithic `src/utils/dom-parser.ts` (5,511 lines) into a world-class modular architecture through systematic, incremental refactoring. Each task must pass all validation criteria before proceeding to the next.
+Transform `src/utils/dom/index.ts` into 5 separate files through simple copy-paste operations. Each step must pass validation before proceeding.
 
 ## 📋 Task Validation Criteria
 
-Each task is considered complete only when ALL of the following pass:
+Each task is complete only when ALL pass:
 - ✅ `npm run type-check` (TypeScript compilation)
-- ✅ `npm run test` (All 300+ tests pass)
+- ✅ `npm run test` (All tests pass)
 - ✅ `npm run build` (Production build succeeds)
-- ✅ **Manual browser testing** (when specified)
-- ✅ Performance benchmarks maintained or improved
 
-## 🚀 Phase 1: Infrastructure Setup
+## 🚀 Phase 1: Simple File Splitting Tasks
 
-### Task 1.1: Create Directory Structure
-**Objective**: Establish the new modular directory structure
+### Task 1.1: Setup and Import Path Migration
+**Objective**: Create directory structure and migrate import paths first
 
 **Steps**:
-1. Create `src/utils/dom/` directory
-2. Create subdirectories: `core/`, `processing/`, `conversation/`, `performance/`
-3. Create placeholder `index.ts` files in each directory
+- [ ] Create backup: `cp src/utils/dom-parser.ts src/utils/dom-parser.ts.backup`
+- [ ] Create directory: `mkdir -p src/utils/dom`
+- [ ] Copy original to new location: `cp src/utils/dom-parser.ts src/utils/dom/index.ts`
+- [ ] Find all current imports: `grep -r "from.*dom-parser" src/`
+- [ ] Update `src/utils/export.ts`: Change `from './dom-parser'` to `from './dom'`
+- [ ] Update all test files: Change `from '../dom-parser'` to `from '../dom'`
+- [ ] Update any other files found by grep
+- [ ] Verify migration works: `npm run type-check && npm run test && npm run build`
+- [ ] Check file sizes: `wc -l src/utils/dom-parser.ts src/utils/dom/index.ts`
+
+**Files to Update**:
+- [ ] `src/utils/export.ts`
+- [ ] All test files in `src/utils/__tests__/`
+- [ ] Any other files found by grep
 
 **Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
-
-**Expected Duration**: 30 minutes
-
----
-
-### Task 1.2: Extract Core Type Definitions
-**Objective**: Create centralized type definitions for all modules
-
-**Steps**:
-1. Create `src/utils/dom/core/types.ts`
-2. Extract all interfaces and types from `dom-parser.ts`
-3. Organize types by functional area
-4. Update imports in `dom-parser.ts` to use new types file
-
-**Files Modified**:
-- `src/utils/dom/core/types.ts` (new)
-- `src/utils/dom-parser.ts` (imports only)
-
-**Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
-
-**Expected Duration**: 2 hours
-
----
-
-### Task 1.3: Create Main Index File
-**Objective**: Establish public API re-export structure
-
-**Steps**:
-1. Create `src/utils/dom/index.ts`
-2. Re-export all current public functions from `dom-parser.ts`
-3. Update one test file to import from new location
-4. Verify backward compatibility
-
-**Files Modified**:
-- `src/utils/dom/index.ts` (new)
-- One test file for validation
-
-**Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
+- [ ] ✅ `npm run type-check`
+- [ ] ✅ `npm run test`
+- [ ] ✅ `npm run build`
+- [ ] ✅ Backup file created: `src/utils/dom-parser.ts.backup`
+- [ ] ✅ New directory created: `src/utils/dom/`
+- [ ] ✅ Base file created: `src/utils/dom/index.ts`
+- [ ] ✅ All imports updated to use `./dom`
 
 **Expected Duration**: 1 hour
 
 ---
 
-## 🔧 Phase 2: Core Module Extraction
+### Task 1.2: Create types.ts
+**Objective**: Extract all type definitions to separate file
 
-### Task 2.1: Extract Selector Strategies Module
-**Objective**: Move selector strategy system to dedicated module
+**Content to Extract**:
+- All `interface` declarations
+- All `type` declarations  
+- All `const` declarations for constants
+- All `enum` declarations
 
-**Functions to Extract**:
+**Steps**:
+- [ ] Create `src/utils/dom/types.ts`
+- [ ] Copy all type definitions from `index.ts`
+- [ ] Add necessary imports to `types.ts`
+- [ ] Remove copied content from `index.ts`
+- [ ] Add `import` statements to `index.ts` for used types
+- [ ] Run validation commands
+
+**Files Modified**:
+- [ ] `src/utils/dom/types.ts` (new)
+- [ ] `src/utils/dom/index.ts` (remove types, add imports)
+
+**Validation**:
+- [ ] ✅ `npm run type-check`
+- [ ] ✅ `npm run test`
+- [ ] ✅ `npm run build`
+
+**Expected Duration**: 1 hour
+
+---
+
+### Task 1.3: Create selectors.ts
+**Objective**: Extract selector strategies and related functions
+
+**Content to Extract**:
 - `SELECTOR_STRATEGIES` constant
-- `tryAllSelectorStrategies()`
-- `trySelector()`
-- `trySelectors()`
-- `trySelectorsAll()`
+- `SELECTORS` constant
+- `trySelectors` function
+- `trySelectorsAll` function
+- `trySelector` function
+- `tryAllSelectorStrategies` function
+- All selector-related helper functions
 
 **Steps**:
-1. Create `src/utils/dom/core/selector-strategies.ts`
-2. Move selector-related functions and constants
-3. Update imports in `dom-parser.ts`
-4. Ensure all tests pass
+- [ ] Create `src/utils/dom/selectors.ts`
+- [ ] Copy selector-related code from `index.ts`
+- [ ] Add necessary imports to `selectors.ts`
+- [ ] Remove copied content from `index.ts`
+- [ ] Add `import` statements to `index.ts` for used functions
+- [ ] Run validation commands
 
 **Files Modified**:
-- `src/utils/dom/core/selector-strategies.ts` (new, ~400 lines)
-- `src/utils/dom-parser.ts` (remove extracted code)
-- `src/utils/dom/index.ts` (add re-exports)
+- [ ] `src/utils/dom/selectors.ts` (new)
+- [ ] `src/utils/dom/index.ts` (remove selectors, add imports)
 
 **Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
-- 🌐 **BROWSER TEST REQUIRED**: Verify ChatGPT conversation detection works
-
-**Expected Duration**: 4 hours
-
----
-
-### Task 2.2: Extract Element Extraction Module
-**Objective**: Move low-level element extraction utilities
-
-**Functions to Extract**:
-- `extractTextContent()`
-- `extractFromContentElements()`
-- Basic element manipulation utilities
-
-**Steps**:
-1. Create `src/utils/dom/core/element-extraction.ts`
-2. Move element extraction functions
-3. Update dependencies and imports
-4. Verify extraction accuracy
-
-**Files Modified**:
-- `src/utils/dom/core/element-extraction.ts` (new, ~450 lines)
-- `src/utils/dom-parser.ts` (remove extracted code)
-- `src/utils/dom/index.ts` (add re-exports)
-
-**Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
-- 🌐 **BROWSER TEST REQUIRED**: Verify text extraction quality
-
-**Expected Duration**: 5 hours
-
----
-
-### Task 2.3: Extract Role Detection Module
-**Objective**: Move message role detection logic
-
-**Functions to Extract**:
-- `extractMessageRole()`
-- `detectRoleHeuristically()`
-- `extractRoleFromParent()`
-- `extractRoleFromSiblings()`
-- `detectRoleByPosition()`
-
-**Steps**:
-1. Create `src/utils/dom/core/role-detection.ts`
-2. Move role detection functions
-3. Update imports and dependencies
-4. Verify role detection accuracy
-
-**Files Modified**:
-- `src/utils/dom/core/role-detection.ts` (new, ~350 lines)
-- `src/utils/dom-parser.ts` (remove extracted code)
-- `src/utils/dom/index.ts` (add re-exports)
-
-**Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
-- 🌐 **BROWSER TEST REQUIRED**: Verify user/assistant message detection
-
-**Expected Duration**: 4 hours
-
----
-
-## 🔄 Phase 3: Processing Module Extraction
-
-### Task 3.1: Extract Text Processing Module
-**Objective**: Move core text processing and cleanup functions
-
-**Functions to Extract**:
-- `cleanupText()`
-- `decodeHtmlEntities()`
-- `enhancedTextCleanup()`
-- `aggressiveTextCleanup()`
-
-**Steps**:
-1. Create `src/utils/dom/processing/text-processing.ts`
-2. Move text processing functions
-3. Update imports throughout codebase
-4. Verify text quality
-
-**Files Modified**:
-- `src/utils/dom/processing/text-processing.ts` (new, ~500 lines)
-- `src/utils/dom-parser.ts` (remove extracted code)
-- `src/utils/dom/index.ts` (add re-exports)
-
-**Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
-
-**Expected Duration**: 5 hours
-
----
-
-### Task 3.2: Extract Markdown Conversion Module
-**Objective**: Move HTML to Markdown conversion system
-
-**Functions to Extract**:
-- `htmlToMarkdown()`
-- `MARKDOWN_CONVERSION_RULES`
-- `convertTablesToMarkdown()`
-- `processNestedLists()`
-- `preprocessNestedStrongTags()`
-
-**Steps**:
-1. Create `src/utils/dom/processing/markdown-conversion.ts`
-2. Move markdown conversion functions and rules
-3. Update imports and test the degration fix
-4. Verify markdown output quality
-
-**Files Modified**:
-- `src/utils/dom/processing/markdown-conversion.ts` (new, ~400 lines)
-- `src/utils/dom-parser.ts` (remove extracted code)
-- `src/utils/dom/index.ts` (add re-exports)
-
-**Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test` (especially degration-fix-strong-tags.test.ts)
-- ✅ `npm run build`
-- 🌐 **BROWSER TEST REQUIRED**: Verify Markdown export quality, especially strong tag handling
-
-**Expected Duration**: 6 hours
-
----
-
-### Task 3.3: Extract Whitespace Handling Module
-**Objective**: Move whitespace and line break processing
-
-**Functions to Extract**:
-- `processWhitespaceAndLineBreaks()`
-- `normalizeLineBreaks()`
-- `convertHtmlLineBreaks()`
-- `preserveIntentionalLineBreaks()`
-- `processSpaces()`
-- `enhancedWhitespaceProcessing()`
-
-**Steps**:
-1. Create `src/utils/dom/processing/whitespace-handling.ts`
-2. Move whitespace processing functions
-3. Update imports and dependencies
-4. Verify whitespace handling accuracy
-
-**Files Modified**:
-- `src/utils/dom/processing/whitespace-handling.ts` (new, ~300 lines)
-- `src/utils/dom-parser.ts` (remove extracted code)
-- `src/utils/dom/index.ts` (add re-exports)
-
-**Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
-
-**Expected Duration**: 4 hours
-
----
-
-### Task 3.4: Extract Quote Processing Module
-**Objective**: Move quote normalization and processing
-
-**Functions to Extract**:
-- `processQuotes()`
-- `normalizeQuoteTypes()`
-- `removeUnnecessarySurroundingQuotes()`
-- `enhancedQuoteProcessing()`
-
-**Steps**:
-1. Create `src/utils/dom/processing/quote-processing.ts`
-2. Move quote processing functions
-3. Update imports and dependencies
-4. Verify quote handling accuracy
-
-**Files Modified**:
-- `src/utils/dom/processing/quote-processing.ts` (new, ~250 lines)
-- `src/utils/dom-parser.ts` (remove extracted code)
-- `src/utils/dom/index.ts` (add re-exports)
-
-**Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
-
-**Expected Duration**: 3 hours
-
----
-
-## 💬 Phase 4: Conversation Module Extraction
-
-### Task 4.1: Extract Message Parsing Module
-**Objective**: Move individual message parsing functions
-
-**Functions to Extract**:
-- `extractUserMessage()`
-- `extractAssistantMessage()`
-- `extractUserMessageWithFallback()`
-- `extractAssistantMessageWithFallback()`
-- `extractMessageId()`
-
-**Steps**:
-1. Create `src/utils/dom/conversation/message-parsing.ts`
-2. Move message parsing functions
-3. Update imports and dependencies
-4. Verify message extraction accuracy
-
-**Files Modified**:
-- `src/utils/dom/conversation/message-parsing.ts` (new, ~400 lines)
-- `src/utils/dom-parser.ts` (remove extracted code)
-- `src/utils/dom/index.ts` (add re-exports)
-
-**Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
-- 🌐 **BROWSER TEST REQUIRED**: Verify complete message parsing functionality
-
-**Expected Duration**: 5 hours
-
----
-
-### Task 4.2: Extract Conversation Builder Module
-**Objective**: Move conversation-level assembly functions
-
-**Functions to Extract**:
-- `parseConversation()`
-- `parseConversationWithFallback()`
-- `validateChatGPTPage()`
-- `isConversationLoaded()`
-
-**Steps**:
-1. Create `src/utils/dom/conversation/conversation-builder.ts`
-2. Move conversation building functions
-3. Update imports and dependencies
-4. Verify full conversation parsing
-
-**Files Modified**:
-- `src/utils/dom/conversation/conversation-builder.ts` (new, ~350 lines)
-- `src/utils/dom-parser.ts` (remove extracted code)
-- `src/utils/dom/index.ts` (add re-exports)
-
-**Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
-- 🌐 **BROWSER TEST REQUIRED**: Verify complete conversation export (Markdown & JSON)
-
-**Expected Duration**: 4 hours
-
----
-
-### Task 4.3: Extract Validation and Stats Modules
-**Objective**: Move validation and statistics functions
-
-**Functions to Extract**:
-- `getConversationStats()`
-- `getDebugInfo()`
-- `testSelectorStrategy()`
-- Validation utilities
-
-**Steps**:
-1. Create `src/utils/dom/conversation/validation.ts`
-2. Create `src/utils/dom/conversation/stats.ts`
-3. Move validation and statistics functions
-4. Update imports and dependencies
-
-**Files Modified**:
-- `src/utils/dom/conversation/validation.ts` (new, ~200 lines)
-- `src/utils/dom/conversation/stats.ts` (new, ~150 lines)
-- `src/utils/dom-parser.ts` (remove extracted code)
-- `src/utils/dom/index.ts` (add re-exports)
-
-**Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
-
-**Expected Duration**: 3 hours
-
----
-
-## 📊 Phase 5: Performance Module Extraction
-
-### Task 5.1: Extract Performance Monitoring Module
-**Objective**: Move performance metrics and monitoring
-
-**Functions to Extract**:
-- Performance monitoring utilities
-- Metrics collection functions
-- Timing measurement functions
-
-**Steps**:
-1. Create `src/utils/dom/performance/monitoring.ts`
-2. Move performance monitoring functions
-3. Update imports and dependencies
-4. Verify performance tracking works
-
-**Files Modified**:
-- `src/utils/dom/performance/monitoring.ts` (new, ~250 lines)
-- `src/utils/dom-parser.ts` (remove extracted code)
-- `src/utils/dom/index.ts` (add re-exports)
-
-**Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
-
-**Expected Duration**: 3 hours
-
----
-
-### Task 5.2: Extract Logging Module
-**Objective**: Move debug logging and error reporting
-
-**Functions to Extract**:
-- Debug logging functions
-- Error reporting utilities
-- Log formatting functions
-
-**Steps**:
-1. Create `src/utils/dom/performance/logging.ts`
-2. Move logging functions
-3. Update imports and dependencies
-4. Verify logging functionality
-
-**Files Modified**:
-- `src/utils/dom/performance/logging.ts` (new, ~200 lines)
-- `src/utils/dom-parser.ts` (remove extracted code)
-- `src/utils/dom/index.ts` (add re-exports)
-
-**Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
+- [ ] ✅ `npm run type-check`
+- [ ] ✅ `npm run test`
+- [ ] ✅ `npm run build`
 
 **Expected Duration**: 2 hours
 
 ---
 
-## 🔄 Phase 6: Integration and Cleanup
+### Task 1.4: Create extraction.ts
+**Objective**: Extract message extraction functions
 
-### Task 6.1: Update All Import Statements
-**Objective**: Update imports throughout the codebase
-
-**Steps**:
-1. Update all imports in test files
-2. Update imports in other utility files
-3. Update imports in main application files
-4. Verify no broken imports remain
-
-**Files Modified**:
-- All test files in `src/utils/__tests__/`
-- `src/utils/export.ts`
-- `src/content/content.ts`
-- Any other files importing from dom-parser
-
-**Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
-
-**Expected Duration**: 3 hours
-
----
-
-### Task 6.2: Remove Original dom-parser.ts
-**Objective**: Remove the monolithic file and finalize migration
+**Content to Extract**:
+- `extractUserMessage` function
+- `extractAssistantMessage` function
+- `extractUserMessageWithFallback` function
+- `extractAssistantMessageWithFallback` function
+- All related helper functions for message extraction
 
 **Steps**:
-1. Verify all functions have been extracted
-2. Verify all tests pass with new structure
-3. Remove `src/utils/dom-parser.ts`
-4. Update any remaining references
+- [ ] Create `src/utils/dom/extraction.ts`
+- [ ] Copy message extraction functions from `index.ts`
+- [ ] Add necessary imports to `extraction.ts`
+- [ ] Remove copied content from `index.ts`
+- [ ] Add `import` statements to `index.ts` for used functions
+- [ ] Run validation commands
 
 **Files Modified**:
-- `src/utils/dom-parser.ts` (deleted)
-- Any remaining import references
+- [ ] `src/utils/dom/extraction.ts` (new)
+- [ ] `src/utils/dom/index.ts` (remove extraction, add imports)
 
 **Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
-- 🌐 **COMPREHENSIVE BROWSER TEST REQUIRED**: Full end-to-end testing
+- [ ] ✅ `npm run type-check`
+- [ ] ✅ `npm run test`
+- [ ] ✅ `npm run build`
 
 **Expected Duration**: 2 hours
 
 ---
 
-### Task 6.3: Performance Validation and Optimization
-**Objective**: Ensure no performance regression
+### Task 1.5: Create conversation.ts
+**Objective**: Extract conversation processing functions
+
+**Content to Extract**:
+- `parseConversation` function
+- `getConversationStats` function
+- `validateChatGPTPage` function
+- `isConversationLoaded` function
+- All conversation-level processing functions
 
 **Steps**:
-1. Run performance benchmarks
-2. Compare with baseline metrics
-3. Optimize any performance issues
-4. Document performance improvements
+- [ ] Create `src/utils/dom/conversation.ts`
+- [ ] Copy conversation functions from `index.ts`
+- [ ] Add necessary imports to `conversation.ts`
+- [ ] Remove copied content from `index.ts`
+- [ ] Add `import` statements to `index.ts` for used functions
+- [ ] Run validation commands
+
+**Files Modified**:
+- [ ] `src/utils/dom/conversation.ts` (new)
+- [ ] `src/utils/dom/index.ts` (remove conversation, add imports)
 
 **Validation**:
-- ✅ `npm run type-check`
-- ✅ `npm run test`
-- ✅ `npm run build`
-- ✅ Performance benchmarks meet or exceed baseline
-- 🌐 **PERFORMANCE TEST REQUIRED**: Verify parsing speed on large conversations
+- [ ] ✅ `npm run type-check`
+- [ ] ✅ `npm run test`
+- [ ] ✅ `npm run build`
 
-**Expected Duration**: 4 hours
+**Expected Duration**: 2 hours
 
 ---
 
-## 📋 Browser Testing Requirements
+### Task 1.6: Create utils.ts
+**Objective**: Extract utility functions
 
-### Critical Browser Test Points
+**Content to Extract**:
+- `htmlToMarkdown` function
+- `processWhitespaceAndLineBreaks` function
+- `decodeHtmlEntities` function
+- `enhancedTextCleanup` function
+- All other utility and helper functions
 
-**Task 2.1 Browser Test**: Selector Strategies
-- Load ChatGPT conversation page
-- Verify conversation messages are detected
-- Test with different conversation lengths
-- Verify fallback strategies work
+**Steps**:
+- [ ] Create `src/utils/dom/utils.ts`
+- [ ] Copy utility functions from `index.ts`
+- [ ] Add necessary imports to `utils.ts`
+- [ ] Remove copied content from `index.ts`
+- [ ] Add `import` statements to `index.ts` for used functions
+- [ ] Run validation commands
 
-**Task 2.2 Browser Test**: Element Extraction
-- Verify text content extraction quality
-- Test with various message types (code, tables, lists)
-- Check for missing or corrupted content
+**Files Modified**:
+- [ ] `src/utils/dom/utils.ts` (new)
+- [ ] `src/utils/dom/index.ts` (remove utils, add imports)
 
-**Task 2.3 Browser Test**: Role Detection
-- Verify user messages are correctly identified
-- Verify assistant messages are correctly identified
-- Test with mixed conversation types
+**Validation**:
+- [ ] ✅ `npm run type-check`
+- [ ] ✅ `npm run test`
+- [ ] ✅ `npm run build`
 
-**Task 3.2 Browser Test**: Markdown Conversion
-- Export conversation to Markdown
-- Verify strong tag degration fix works
-- Check table conversion quality
-- Verify code block handling
-
-**Task 4.1 Browser Test**: Message Parsing
-- Test individual message extraction
-- Verify content quality and completeness
-- Test with edge cases (empty messages, special characters)
-
-**Task 4.2 Browser Test**: Conversation Building
-- Export full conversation to Markdown
-- Export full conversation to JSON
-- Verify metadata is correct
-- Test with large conversations (50+ messages)
-
-**Task 6.2 Comprehensive Browser Test**: Full Integration
-- Complete end-to-end testing
-- Test all export formats
-- Verify performance is acceptable
-- Test error handling and edge cases
-
-## 🎯 Success Metrics
-
-### Quantitative Metrics
-- **File Size Reduction**: 5,511 lines → ~3,500 lines (distributed)
-- **Module Count**: 1 file → 12 focused modules
-- **Max Module Size**: ≤ 500 lines per module
-- **Test Coverage**: Maintain 100% coverage
-- **Performance**: No regression in parsing speed
-
-### Qualitative Metrics
-- **Maintainability**: Easier to understand and modify
-- **Extensibility**: Simpler to add new features
-- **Debugging**: Faster issue identification and resolution
-- **Code Review**: More focused and effective reviews
-- **Developer Experience**: Improved onboarding and productivity
-
-## ⚠️ Risk Mitigation
-
-### High-Risk Tasks
-- **Task 2.1**: Selector strategies are critical for ChatGPT compatibility
-- **Task 3.2**: Markdown conversion affects export quality
-- **Task 4.2**: Conversation building is the core functionality
-
-### Mitigation Strategies
-- **Incremental Testing**: Validate each step thoroughly
-- **Rollback Plans**: Each task can be independently reverted
-- **Performance Monitoring**: Continuous benchmarking
-- **Browser Testing**: Manual verification at critical points
-
-## 🔥 Toukon Philosophy Integration
-
-This refactoring embodies the **Toukon (闘魂)** philosophy:
-- **Overcome Technical Debt**: Transform monolithic code into excellence
-- **Polish the Architecture**: Elevate structure to world standards  
-- **Unwavering Commitment**: Complete transformation without compromise
-- **Deliver True Value**: Create maintainable, scalable foundation
+**Expected Duration**: 2 hours
 
 ---
 
-**Total Estimated Duration**: 60-80 hours across 6 phases
-**Critical Path**: Core module extraction (Phase 2) and conversation modules (Phase 4)
-**Success Criteria**: All tasks pass validation, browser tests confirm functionality, performance maintained**
+### Task 1.7: Finalize index.ts
+**Objective**: Clean up index.ts and add re-exports
 
-**With Toukon spirit, we will transform this codebase into a world-class architecture!** 🔥
+**Steps**:
+- [ ] Verify all code has been moved to appropriate files
+- [ ] Add re-export statements for all public functions
+- [ ] Remove any remaining unused code
+- [ ] Organize imports and exports clearly
+- [ ] Run final validation
+
+**Files Modified**:
+- [ ] `src/utils/dom/index.ts` (final cleanup and re-exports)
+
+**Validation**:
+- [ ] ✅ `npm run type-check`
+- [ ] ✅ `npm run test`
+- [ ] ✅ `npm run build`
+- [ ] ✅ All public functions available from `./dom`
+
+**Expected Duration**: 1 hour
+
+---
+
+### Task 1.8: Final Cleanup
+**Objective**: Remove original file and final validation
+
+**Steps**:
+- [ ] Verify all code has been moved to appropriate files
+- [ ] Verify all tests pass with new structure
+- [ ] Remove original file: `rm src/utils/dom-parser.ts`
+- [ ] Run final validation
+
+**Validation**:
+- [ ] ✅ `npm run type-check`
+- [ ] ✅ `npm run test`
+- [ ] ✅ `npm run build`
+- [ ] ✅ Original `dom-parser.ts` removed
+- [ ] ✅ All functionality preserved
+
+**Expected Duration**: 30 minutes
+
+---
+
+## 📁 Expected Final Structure
+
+```
+src/utils/dom/
+├── index.ts          # Re-exports all public functions (~50-100 lines)
+├── types.ts          # All type definitions (~200-400 lines)
+├── selectors.ts      # Selector strategies (~400-800 lines)
+├── extraction.ts     # Message extraction (~800-1200 lines)
+├── conversation.ts   # Conversation processing (~600-1000 lines)
+├── utils.ts          # Utility functions (~800-1500 lines)
+└── index.ts.backup   # Original backup file
+```
+
+## 🚫 Constraints
+
+### Absolutely No Changes To:
+- Function logic or behavior
+- Function signatures (parameters, return types)
+- Test expectations
+- Public API surface
+
+### Allowed Changes Only:
+- File organization
+- Import statements
+- Export statements
+- Moving code between files
+
+## ✅ Success Criteria
+
+### File Organization Success:
+- [ ] 5 new files created with logical separation
+- [ ] Each file has clear, single responsibility
+- [ ] Original functionality completely preserved
+
+### Functional Success:
+- [ ] `npm run type-check` passes
+- [ ] `npm run test` passes (all existing tests)
+- [ ] `npm run build` passes
+- [ ] No runtime errors
+
+### API Compatibility Success:
+- [ ] All existing imports continue to work
+- [ ] All public functions available from `./dom`
+- [ ] No breaking changes to any consumer code
+
+## 📝 Implementation Notes
+
+### Copy-Paste Guidelines:
+1. Copy entire functions including all comments
+2. Copy any helper functions used only by that function
+3. Copy any constants used only by that function
+4. Do NOT modify function logic
+
+### Import Management:
+1. Import only what is actually used in each file
+2. Use relative imports for local modules
+3. Maintain existing external imports
+4. Avoid circular dependencies
+
+### Validation After Each Task:
+```bash
+npm run type-check && npm run test && npm run build
+```
+
+---
+
+**This phase focuses purely on file organization through copy-paste operations, ensuring zero functional changes while creating a foundation for future improvements.** 🔥
