@@ -533,10 +533,11 @@ const MARKDOWN_CONVERSION_RULES: MarkdownConversionRule[] = [
   { name: 'h6', pattern: /<h6[^>]*>(.*?)<\/h6>/gi, replacement: '###### $1', priority: 6 },
 
   // Emphasis and strong - Requirements: 3.9-3.12
-  { name: 'strong', pattern: /<strong[^>]*>(.*?)<\/strong>/gi, replacement: '**$1**', priority: 7 },
-  { name: 'b', pattern: /<b[^>]*>(.*?)<\/b>/gi, replacement: '**$1**', priority: 8 },
-  { name: 'em', pattern: /<em[^>]*>(.*?)<\/em>/gi, replacement: '*$1*', priority: 9 },
-  { name: 'i', pattern: /<i[^>]*>(.*?)<\/i>/gi, replacement: '*$1*', priority: 10 },
+  // Enhanced strong tag processing to handle data attributes and nested cases
+  { name: 'strong', pattern: /<strong[^>]*>(.*?)<\/strong>/gis, replacement: '**$1**', priority: 7 },
+  { name: 'b', pattern: /<b[^>]*>(.*?)<\/b>/gis, replacement: '**$1**', priority: 8 },
+  { name: 'em', pattern: /<em[^>]*>(.*?)<\/em>/gis, replacement: '*$1*', priority: 9 },
+  { name: 'i', pattern: /<i[^>]*>(.*?)<\/i>/gis, replacement: '*$1*', priority: 10 },
 
   // Code elements - Requirements: 3.13-3.15
   { name: 'inline_code', pattern: /<code[^>]*>(.*?)<\/code>/gi, replacement: '`$1`', priority: 11 },
@@ -569,7 +570,7 @@ const MARKDOWN_CONVERSION_RULES: MarkdownConversionRule[] = [
 
   // Links, quotes, and line breaks - Requirements: 3.16-3.18
   { name: 'links', pattern: /<a[^>]*href=["']([^"']*)["'][^>]*>(.*?)<\/a>/gi, replacement: '[$2]($1)', priority: 14 },
-  { name: 'blockquote', pattern: /<blockquote[^>]*>(.*?)<\/blockquote>/gi, replacement: '> $1', priority: 15 },
+  { name: 'blockquote', pattern: /<blockquote[^>]*>(.*?)<\/blockquote>/gis, replacement: '> $1', priority: 15 },
   { name: 'line_breaks', pattern: /<br[^>]*\/?>/gi, replacement: '\n', priority: 16 },
 
   // Lists - Requirements: 3.7-3.8 (Enhanced nested list processing)
@@ -806,6 +807,35 @@ function convertUnorderedList(content: string, indentLevel: number = 0): string 
 }
 
 /**
+ * Pre-process nested strong tags to prevent degration
+ * Fixes issue where <strong data-start="..." data-end="..."> appears in markdown output
+ * This addresses degration introduced after commit 8e02628
+ * Requirements: Fix for Task 3 implementation side effects
+ */
+function preprocessNestedStrongTags(html: string): string {
+  let processed = html;
+
+  // Handle nested strong tags within existing markdown bold syntax
+  // Pattern: **text<strong data-attributes>content</strong>more text**
+  processed = processed.replace(
+    /(\*\*[^*]*?)<strong[^>]*>(.*?)<\/strong>([^*]*?\*\*)/gis,
+    (match, beforeStrong, strongContent, afterStrong) => {
+      // Remove the nested strong tags and keep the content
+      return `${beforeStrong}${strongContent}${afterStrong}`;
+    }
+  );
+
+  // Handle standalone strong tags with data attributes
+  // This ensures they get converted to markdown bold properly
+  processed = processed.replace(
+    /<strong\s+[^>]*data-[^>]*>(.*?)<\/strong>/gis,
+    '**$1**'
+  );
+
+  return processed;
+}
+
+/**
  * Convert HTML string to Markdown format with comprehensive rule support
  * Integrates with existing determineBacktickCount and findMaxConsecutiveBackticks functions
  * Maintains existing code block protection functionality
@@ -833,6 +863,11 @@ export function htmlToMarkdown(html: string, options: {
 
   try {
     let markdown = html;
+
+    // Step 0: Pre-process nested strong tags to prevent degration
+    // This addresses the issue where <strong data-start="..." data-end="..."> appears in output
+    // Fix for degration introduced after commit 8e02628
+    markdown = preprocessNestedStrongTags(markdown);
 
     // Step 1: Preserve existing code blocks if requested (default: true)
     const codeBlockPlaceholders: Map<string, string> = new Map();
