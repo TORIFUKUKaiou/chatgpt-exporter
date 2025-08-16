@@ -570,7 +570,7 @@ const MARKDOWN_CONVERSION_RULES: MarkdownConversionRule[] = [
   // Links, quotes, and line breaks - Requirements: 3.16-3.18
   { name: 'links', pattern: /<a[^>]*href=["']([^"']*)["'][^>]*>(.*?)<\/a>/gi, replacement: '[$2]($1)', priority: 14 },
   { name: 'blockquote', pattern: /<blockquote[^>]*>(.*?)<\/blockquote>/gi, replacement: '> $1', priority: 15 },
-  { name: 'line_breaks', pattern: /<br\s*\/?>/gi, replacement: '\n', priority: 16 },
+  { name: 'line_breaks', pattern: /<br[^>]*\/?>/gi, replacement: '\n', priority: 16 },
 
   // Lists - Requirements: 3.7-3.8 (Enhanced nested list processing)
   {
