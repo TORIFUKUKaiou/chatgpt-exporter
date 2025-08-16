@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ChatGPT Export Extension",
   "version": "1.0.0",
-  "description": "Export ChatGPT conversations in Markdown or JSON format",
+  "description": "Export ChatGPT conversations in Markdown or JSON format with Toukon philosophy",
   "permissions": [
     "activeTab",
     "storage",
@@ -23,10 +23,16 @@
       ],
       "js": [
         "content/content.js"
-      ]
+      ],
+      "run_at": "document_idle"
     }
   ],
   "background": {
     "service_worker": "background/background.js"
-  }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  },
+  "web_accessible_resources": [],
+  "minimum_chrome_version": "88"
 }
