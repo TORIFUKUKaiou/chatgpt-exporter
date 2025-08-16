@@ -75,7 +75,7 @@ Each task is complete only when ALL pass:
 
 ---
 
-### Task 1.3: Create selectors.ts
+### Task 1.3: Create selectors.ts ✅ COMPLETED
 **Objective**: Extract selector strategies and related functions
 
 **Content to Extract**:
@@ -88,23 +88,29 @@ Each task is complete only when ALL pass:
 - All selector-related helper functions
 
 **Steps**:
-- [ ] Create `src/utils/dom/selectors.ts`
-- [ ] Copy selector-related code from `index.ts`
-- [ ] Add necessary imports to `selectors.ts`
-- [ ] Remove copied content from `index.ts`
-- [ ] Add `import` statements to `index.ts` for used functions
-- [ ] Run validation commands
+- [x] Create `src/utils/dom/selectors.ts`
+- [x] Copy selector-related code from `index.ts`
+- [x] Add necessary imports to `selectors.ts`
+- [x] Remove copied content from `index.ts`
+- [x] Add `import` statements to `index.ts` for used functions
+- [x] Run validation commands
+
+**Additional Work Completed**:
+- [x] Created `src/utils/dom/monitoring.ts` to resolve circular dependencies
+- [x] Moved `ConversationPerformanceMonitor` and `DOMParsingLogger` classes to monitoring.ts
+- [x] Updated imports and re-exports in index.ts
 
 **Files Modified**:
-- [ ] `src/utils/dom/selectors.ts` (new)
-- [ ] `src/utils/dom/index.ts` (remove selectors, add imports)
+- [x] `src/utils/dom/selectors.ts` (new)
+- [x] `src/utils/dom/monitoring.ts` (new - for circular dependency resolution)
+- [x] `src/utils/dom/index.ts` (remove selectors, add imports, re-export monitoring classes)
 
 **Validation**:
-- [ ] ✅ `npm run type-check`
-- [ ] ✅ `npm run test`
-- [ ] ✅ `npm run build`
+- [x] ✅ `npm run type-check`
+- [x] ✅ `npm run test` (300 tests passed)
+- [x] ✅ `npm run build`
 
-**Expected Duration**: 2 hours
+**Actual Duration**: 3 hours (including circular dependency resolution)
 
 ---
 
