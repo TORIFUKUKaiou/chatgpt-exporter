@@ -169,6 +169,72 @@ describe('htmlToMarkdown', () => {
       expect(result).toContain('- Item 2');
       // Complex nested list support will be enhanced in future tasks
     });
+
+    test('should handle nested unordered lists', () => {
+      const html = '<ul><li>Parent item 1</li><li>Parent item 2<ul><li>Child item 1</li><li>Child item 2</li></ul></li><li>Parent item 3</li></ul>';
+      const result = htmlToMarkdown(html);
+      
+      expect(result).toContain('- Parent item 1');
+      expect(result).toContain('- Parent item 2');
+      expect(result).toContain('  - Child item 1');
+      expect(result).toContain('  - Child item 2');
+      expect(result).toContain('- Parent item 3');
+    });
+
+    test('should handle mixed nested lists (ordered and unordered)', () => {
+      const html = `
+        <ol>
+          <li>First ordered item</li>
+          <li>Second ordered item
+            <ul>
+              <li>Nested unordered item 1</li>
+              <li>Nested unordered item 2</li>
+            </ul>
+          </li>
+          <li>Third ordered item</li>
+        </ol>
+      `;
+      const result = htmlToMarkdown(html);
+      expect(result).toContain('1. First ordered item');
+      expect(result).toContain('2. Second ordered item');
+      expect(result).toContain('  - Nested unordered item 1');
+      expect(result).toContain('  - Nested unordered item 2');
+      expect(result).toContain('3. Third ordered item');
+    });
+
+    test('should handle deeply nested lists', () => {
+      const html = `
+        <ul>
+          <li>Level 1 item
+            <ul>
+              <li>Level 2 item
+                <ul>
+                  <li>Level 3 item</li>
+                </ul>
+              </li>
+            </ul>
+          </li>
+        </ul>
+      `;
+      const result = htmlToMarkdown(html);
+      expect(result).toContain('- Level 1 item');
+      expect(result).toContain('  - Level 2 item');
+      expect(result).toContain('    - Level 3 item');
+    });
+
+    test('should handle list items with complex content', () => {
+      const html = `
+        <ul>
+          <li><strong>Bold item</strong> with <em>italic</em> text</li>
+          <li>Item with <code>inline code</code></li>
+          <li>Item with <a href="https://example.com">link</a></li>
+        </ul>
+      `;
+      const result = htmlToMarkdown(html);
+      expect(result).toContain('- **Bold item** with *italic* text');
+      expect(result).toContain('- Item with `inline code`');
+      expect(result).toContain('- Item with [link](https://example.com)');
+    });
   });
 
   describe('HTML entity conversion (Requirements: 3.19-3.20)', () => {

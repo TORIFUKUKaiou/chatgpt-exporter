@@ -572,32 +572,15 @@ const MARKDOWN_CONVERSION_RULES: MarkdownConversionRule[] = [
   { name: 'blockquote', pattern: /<blockquote[^>]*>(.*?)<\/blockquote>/gi, replacement: '> $1', priority: 15 },
   { name: 'line_breaks', pattern: /<br\s*\/?>/gi, replacement: '\n', priority: 16 },
 
-  // Lists - Requirements: 3.7-3.8 (Process nested lists first)
+  // Lists - Requirements: 3.7-3.8 (Enhanced nested list processing)
   {
-    name: 'nested_unordered_list', pattern: /<li[^>]*>(.*?)<ul[^>]*>(.*?)<\/ul>(.*?)<\/li>/gi, replacement: (match, beforeList, listContent, afterList) => {
-      const processedList = listContent.replace(/<li[^>]*>(.*?)<\/li>/gi, (liMatch, liContent) => {
-        return `  - ${liContent.trim()}\n`;
-      });
-      return `- ${beforeList.trim()}\n${processedList}${afterList.trim() ? `- ${afterList.trim()}\n` : ''}`;
-    }, priority: 16
-  },
-  {
-    name: 'ordered_list', pattern: /<ol[^>]*>(.*?)<\/ol>/gi, replacement: (match, content) => {
-      let counter = 1;
-      return content.replace(/<li[^>]*>(.*?)<\/li>/gi, (liMatch, liContent) => {
-        // Handle empty list items and nested content
-        const trimmedContent = liContent.trim();
-        return `${counter++}. ${trimmedContent}\n`;
-      });
+    name: 'ordered_list', pattern: /<ol[^>]*>(.*?)<\/ol>/gis, replacement: (match, content) => {
+      return convertOrderedList(content, 0);
     }, priority: 17
   },
   {
-    name: 'unordered_list', pattern: /<ul[^>]*>(.*?)<\/ul>/gi, replacement: (match, content) => {
-      return content.replace(/<li[^>]*>(.*?)<\/li>/gi, (liMatch, liContent) => {
-        // Handle empty list items and nested content
-        const trimmedContent = liContent.trim();
-        return `- ${trimmedContent}\n`;
-      });
+    name: 'unordered_list', pattern: /<ul[^>]*>(.*?)<\/ul>/gis, replacement: (match, content) => {
+      return convertUnorderedList(content, 0);
     }, priority: 18
   },
 
@@ -617,6 +600,210 @@ const MARKDOWN_CONVERSION_RULES: MarkdownConversionRule[] = [
   { name: 'div_tags', pattern: /<div[^>]*>(.*?)<\/div>/gi, replacement: '$1', priority: 22 },
   { name: 'span_tags', pattern: /<span[^>]*>(.*?)<\/span>/gi, replacement: '$1', priority: 23 }
 ];
+
+/**
+ * Process nested lists by converting from innermost to outermost
+ * Requirements: 3.7, 3.8 - Proper handling of nested list structures
+ * 
+ * @param html - HTML string containing lists
+ * @returns HTML string with lists converted to Markdown
+ */
+function processNestedLists(html: string): string {
+  let processed = html;
+  let hasChanges = true;
+  let iterations = 0;
+  const maxIterations = 10; // Prevent infinite loops
+
+  // Keep processing until no more nested lists are found
+  while (hasChanges && iterations < maxIterations) {
+    hasChanges = false;
+    iterations++;
+
+    // Process innermost unordered lists (those without nested ul tags)
+    const ulPattern = /<ul[^>]*>((?:(?!<ul[^>]*>).)*?)<\/ul>/gis;
+    processed = processed.replace(ulPattern, (match, content) => {
+      hasChanges = true;
+      // Calculate indentation level based on nesting depth
+      const indentLevel = (processed.substring(0, processed.indexOf(match)).match(/\n  /g) || []).length;
+      const result = convertUnorderedList(content, indentLevel);
+      // Add newline before the result to ensure proper separation
+      return '\n' + result;
+    });
+
+    // Process innermost ordered lists (those without nested ol tags)
+    const olPattern = /<ol[^>]*>((?:(?!<ol[^>]*>).)*?)<\/ol>/gis;
+    processed = processed.replace(olPattern, (match, content) => {
+      hasChanges = true;
+      // Calculate indentation level based on nesting depth
+      const indentLevel = (processed.substring(0, processed.indexOf(match)).match(/\n  /g) || []).length;
+      const result = convertOrderedList(content, indentLevel);
+      // Add newline before the result to ensure proper separation
+      return '\n' + result;
+    });
+  }
+
+  return processed;
+}
+
+/**
+ * Convert ordered list HTML content to Markdown with proper nesting support
+ * Requirements: 3.7, 3.8 - Ordered list conversion with nested structure handling
+ * 
+ * @param content - HTML content inside <ol> tags
+ * @param indentLevel - Current nesting level for indentation
+ * @returns Converted Markdown list string
+ */
+function convertOrderedList(content: string, indentLevel: number = 0): string {
+  const indent = '  '.repeat(indentLevel);
+  let counter = 1;
+  let result = '';
+
+  // Process each list item
+  content.replace(/<li[^>]*>(.*?)<\/li>/gis, (match, liContent) => {
+    // Clean up the content (nested lists should already be processed)
+    let processedContent = liContent
+      .replace(/<[^>]*>/g, '') // Remove remaining HTML tags
+      .trim();
+    
+    // Only normalize whitespace if there are no newlines (indicating nested lists)
+    if (!processedContent.includes('\n')) {
+      processedContent = processedContent.replace(/\s+/g, ' ');
+    }
+
+    // Handle markdown content that might have been processed from nested lists
+    if (processedContent.includes('\n')) {
+      // This content has nested lists, need to handle them properly
+      const lines = processedContent.split('\n');
+      const firstLine = lines[0] ? lines[0].trim() : '';
+      const nestedLines = lines.slice(1).filter((line: string) => line.trim());
+      
+      // Check if the first line is already a list item
+      let mainContent = '';
+      let allNestedLines = [];
+      
+      if (firstLine.startsWith('- ') || /^\d+\. /.test(firstLine)) {
+        // The first line is already a nested list item
+        allNestedLines = [firstLine, ...nestedLines];
+      } else {
+        // The first line is main content
+        mainContent = firstLine;
+        allNestedLines = nestedLines;
+      }
+      
+      // Add the main content if it exists
+      if (mainContent) {
+        result += `${indent}${counter}. ${mainContent}\n`;
+      } else {
+        // If there's no main content, this is just a container for nested lists
+        result += `${indent}${counter}. \n`;
+      }
+      
+      // Process all nested lines with proper indentation
+      for (const line of allNestedLines) {
+        if (line.trim()) {
+          if (line.trim().startsWith('- ') || /^\d+\. /.test(line.trim())) {
+            // This is a list item, add proper indentation
+            result += `${indent}  ${line.trim()}\n`;
+          } else {
+            // This is continuation content, but might be part of a nested list
+            result += `${indent}  ${line.trim()}\n`;
+          }
+        }
+      }
+    } else {
+      // Simple list item
+      if (processedContent) {
+        result += `${indent}${counter}. ${processedContent}\n`;
+      } else {
+        result += `${indent}${counter}. \n`; // Handle empty list items
+      }
+    }
+    
+    counter++;
+    return match;
+  });
+
+  return result;
+}
+
+/**
+ * Convert unordered list HTML content to Markdown with proper nesting support
+ * Requirements: 3.7, 3.8 - Unordered list conversion with nested structure handling
+ * 
+ * @param content - HTML content inside <ul> tags
+ * @param indentLevel - Current nesting level for indentation
+ * @returns Converted Markdown list string
+ */
+function convertUnorderedList(content: string, indentLevel: number = 0): string {
+  const indent = '  '.repeat(indentLevel);
+  let result = '';
+
+  // Process each list item
+  content.replace(/<li[^>]*>(.*?)<\/li>/gis, (match, liContent) => {
+    // Clean up the content (nested lists should already be processed)
+    let processedContent = liContent
+      .replace(/<[^>]*>/g, '') // Remove remaining HTML tags
+      .trim();
+    
+    // Only normalize whitespace if there are no newlines (indicating nested lists)
+    if (!processedContent.includes('\n')) {
+      processedContent = processedContent.replace(/\s+/g, ' ');
+    }
+
+    // Handle markdown content that might have been processed from nested lists
+    if (processedContent.includes('\n')) {
+      // This content has nested lists, need to handle them properly
+      const lines = processedContent.split('\n');
+      const firstLine = lines[0] ? lines[0].trim() : '';
+      const nestedLines = lines.slice(1).filter((line: string) => line.trim());
+      
+      // Check if the first line is already a list item
+      let mainContent = '';
+      let allNestedLines = [];
+      
+      if (firstLine.startsWith('- ') || /^\d+\. /.test(firstLine)) {
+        // The first line is already a nested list item
+        allNestedLines = [firstLine, ...nestedLines];
+      } else {
+        // The first line is main content
+        mainContent = firstLine;
+        allNestedLines = nestedLines;
+      }
+      
+      // Add the main content if it exists
+      if (mainContent) {
+        result += `${indent}- ${mainContent}\n`;
+      } else {
+        // If there's no main content, this is just a container for nested lists
+        result += `${indent}- \n`;
+      }
+      
+      // Process all nested lines with proper indentation
+      for (const line of allNestedLines) {
+        if (line.trim()) {
+          if (line.trim().startsWith('- ') || /^\d+\. /.test(line.trim())) {
+            // This is a list item, add proper indentation
+            result += `${indent}  ${line.trim()}\n`;
+          } else {
+            // This is continuation content, but might be part of a nested list
+            result += `${indent}  ${line.trim()}\n`;
+          }
+        }
+      }
+    } else {
+      // Simple list item
+      if (processedContent) {
+        result += `${indent}- ${processedContent}\n`;
+      } else {
+        result += `${indent}- \n`; // Handle empty list items
+      }
+    }
+    
+    return match;
+  });
+
+  return result;
+}
 
 /**
  * Convert HTML string to Markdown format with comprehensive rule support
@@ -652,10 +839,14 @@ export function htmlToMarkdown(html: string, options: {
       markdown = preserveExistingCodeBlocks(markdown, codeBlockPlaceholders);
     }
 
-    // Step 2: Apply conversion rules in priority order
+    // Step 2: Apply non-list conversion rules first (so list content gets converted)
     const sortedRules = [...MARKDOWN_CONVERSION_RULES].sort((a, b) => a.priority - b.priority);
+    // Filter out list rules since we'll handle them separately
+    const nonListRules = sortedRules.filter(rule => 
+      rule.name !== 'ordered_list' && rule.name !== 'unordered_list'
+    );
 
-    for (const rule of sortedRules) {
+    for (const rule of nonListRules) {
       try {
         if (typeof rule.replacement === 'string') {
           markdown = markdown.replace(rule.pattern, rule.replacement);
@@ -667,6 +858,9 @@ export function htmlToMarkdown(html: string, options: {
         // Continue with other rules
       }
     }
+
+    // Step 3: Process nested lists after other content is converted
+    markdown = processNestedLists(markdown);
 
     // Step 2.5: Apply HTML entity conversion after other rules to ensure proper processing
     // First decode common entities
@@ -690,7 +884,10 @@ export function htmlToMarkdown(html: string, options: {
       markdown = restorePreservedCodeBlocks(markdown, codeBlockPlaceholders);
     }
 
-    // Step 5: Final cleanup and normalization
+    // Step 5: Trim leading/trailing whitespace first
+    markdown = markdown.trim();
+
+    // Step 6: Final cleanup and normalization
     markdown = finalizeMarkdownConversion(markdown);
 
     return markdown;
@@ -843,16 +1040,13 @@ function finalizeMarkdownConversion(markdown: string): string {
   // Clean up header formatting
   finalized = finalized.replace(/^(#{1,6})\s*/gm, '$1 '); // Ensure space after header hashes
 
-  // Clean up blockquote formatting
-  finalized = finalized.replace(/^(>)\s*/gm, '$1 '); // Ensure space after blockquote marker
+  // Clean up blockquote formatting (only for actual blockquotes, not standalone > characters)
+  finalized = finalized.replace(/^(>)(?=\S)/gm, '$1 '); // Ensure space after blockquote marker only when followed by non-whitespace
 
-  // Don't trim if it ends with list items (preserve trailing newlines for lists)
-  if (finalized.match(/\n\d+\.\s.*\n$/) || finalized.match(/\n-\s.*\n$/)) {
-    return finalized;
+  // Ensure lists end with a newline
+  if (finalized.match(/\d+\.\s.*$/) || finalized.match(/-\s.*$/)) {
+    finalized += '\n';
   }
-
-  // Final trim for other content
-  finalized = finalized.trim();
 
   return finalized;
 }
