@@ -10,7 +10,7 @@ import {
   parseConversation,
   extractUserMessage,
   extractAssistantMessage
-} from '../dom-parser';
+} from '../dom';
 import { exportToMarkdown, exportToJSON } from '../export';
 import type { ConversationMessage } from '../../types/types';
 

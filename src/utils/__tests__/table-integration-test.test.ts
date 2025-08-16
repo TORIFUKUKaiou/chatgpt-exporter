@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { extractAssistantMessage } from '../dom-parser';
+import { extractAssistantMessage } from '../dom';
 
 describe('Table Integration with extractFromContentElements (Task 3.8)', () => {
   beforeEach(() => {

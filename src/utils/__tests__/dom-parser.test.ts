@@ -19,7 +19,7 @@ import {
   removeUnnecessarySurroundingQuotes,
   processQuotes,
   enhancedQuoteProcessing
-} from '../dom-parser';
+} from '../dom';
 
 // Mock DOM elements for testing
 function createMockElement(tagName: string, attributes: Record<string, string> = {}, innerHTML = ''): HTMLElement {

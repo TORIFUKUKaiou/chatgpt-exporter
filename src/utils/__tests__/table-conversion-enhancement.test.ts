@@ -3,7 +3,7 @@ import { JSDOM } from 'jsdom';
 
 // Import the functions we need to test
 // We'll need to access the internal functions, so let's test through the public interface
-import { extractAssistantMessage } from '../dom-parser';
+import { extractAssistantMessage } from '../dom';
 
 describe('Table Conversion Enhancement Tests (Task 3.8)', () => {
   beforeEach(() => {

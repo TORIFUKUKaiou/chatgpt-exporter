@@ -5,7 +5,7 @@
  */
 
 import { describe, test, expect } from 'vitest';
-import { htmlToMarkdown } from '../dom-parser';
+import { htmlToMarkdown } from '../dom';
 
 describe('htmlToMarkdown', () => {
   describe('Basic functionality', () => {

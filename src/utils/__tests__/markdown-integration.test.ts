@@ -10,7 +10,7 @@ import {
   extractTextContent, 
   htmlToMarkdown,
   ExtractionOptions 
-} from '../dom-parser';
+} from '../dom';
 
 // Mock the performance monitoring and logging functions
 const mockConversationPerformanceMonitor = {

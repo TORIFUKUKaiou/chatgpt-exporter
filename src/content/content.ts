@@ -11,7 +11,7 @@ import {
   getConversationStats,
   ConversationMemoryManager,
   ConversationPerformanceMonitor
-} from '../utils/dom-parser';
+} from '../utils/dom';
 import { ChromeMessage, ChromeResponse, ConversationMessage, ExportError } from '../types/types';
 
 /**

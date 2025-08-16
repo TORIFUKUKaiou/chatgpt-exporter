@@ -11,7 +11,7 @@ import {
   removeUnnecessarySurroundingQuotes,
   enhancedQuoteProcessing,
   enhancedTextCleanup
-} from '../dom-parser';
+} from '../dom';
 
 // Quote Processing Tests - Requirements: 2.4
 describe('Quote Processing Functions', () => {

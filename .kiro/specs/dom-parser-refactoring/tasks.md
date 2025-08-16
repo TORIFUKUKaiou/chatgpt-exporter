@@ -17,29 +17,29 @@ Each task is complete only when ALL pass:
 **Objective**: Create directory structure and migrate import paths first
 
 **Steps**:
-- [ ] Create backup: `cp src/utils/dom-parser.ts src/utils/dom-parser.ts.backup`
-- [ ] Create directory: `mkdir -p src/utils/dom`
-- [ ] Copy original to new location: `cp src/utils/dom-parser.ts src/utils/dom/index.ts`
-- [ ] Find all current imports: `grep -r "from.*dom-parser" src/`
-- [ ] Update `src/utils/export.ts`: Change `from './dom-parser'` to `from './dom'`
-- [ ] Update all test files: Change `from '../dom-parser'` to `from '../dom'`
-- [ ] Update any other files found by grep
-- [ ] Verify migration works: `npm run type-check && npm run test && npm run build`
-- [ ] Check file sizes: `wc -l src/utils/dom-parser.ts src/utils/dom/index.ts`
+- [x] Create backup: `cp src/utils/dom-parser.ts src/utils/dom-parser.ts.backup`
+- [x] Create directory: `mkdir -p src/utils/dom`
+- [x] Copy original to new location: `cp src/utils/dom-parser.ts src/utils/dom/index.ts`
+- [x] Find all current imports: `grep -r "from.*dom-parser" src/`
+- [x] Update `src/utils/export.ts`: Change `from './dom-parser'` to `from './dom'`
+- [x] Update all test files: Change `from '../dom-parser'` to `from '../dom'`
+- [x] Update any other files found by grep
+- [x] Verify migration works: `npm run type-check && npm run test && npm run build`
+- [x] Check file sizes: `wc -l src/utils/dom-parser.ts src/utils/dom/index.ts`
 
 **Files to Update**:
-- [ ] `src/utils/export.ts`
-- [ ] All test files in `src/utils/__tests__/`
-- [ ] Any other files found by grep
+- [x] `src/utils/export.ts`
+- [x] All test files in `src/utils/__tests__/`
+- [x] Any other files found by grep
 
 **Validation**:
-- [ ] ✅ `npm run type-check`
-- [ ] ✅ `npm run test`
-- [ ] ✅ `npm run build`
-- [ ] ✅ Backup file created: `src/utils/dom-parser.ts.backup`
-- [ ] ✅ New directory created: `src/utils/dom/`
-- [ ] ✅ Base file created: `src/utils/dom/index.ts`
-- [ ] ✅ All imports updated to use `./dom`
+- [x] ✅ `npm run type-check`
+- [x] ✅ `npm run test`
+- [x] ✅ `npm run build`
+- [x] ✅ Backup file created: `src/utils/dom-parser.ts.backup`
+- [x] ✅ New directory created: `src/utils/dom/`
+- [x] ✅ Base file created: `src/utils/dom/index.ts`
+- [x] ✅ All imports updated to use `./dom`
 
 **Expected Duration**: 1 hour
 
@@ -55,21 +55,21 @@ Each task is complete only when ALL pass:
 - All `enum` declarations
 
 **Steps**:
-- [ ] Create `src/utils/dom/types.ts`
-- [ ] Copy all type definitions from `index.ts`
-- [ ] Add necessary imports to `types.ts`
-- [ ] Remove copied content from `index.ts`
-- [ ] Add `import` statements to `index.ts` for used types
-- [ ] Run validation commands
+- [x] Create `src/utils/dom/types.ts`
+- [x] Copy all type definitions from `index.ts`
+- [x] Add necessary imports to `types.ts`
+- [x] Remove copied content from `index.ts`
+- [x] Add `import` statements to `index.ts` for used types
+- [x] Run validation commands
 
 **Files Modified**:
-- [ ] `src/utils/dom/types.ts` (new)
-- [ ] `src/utils/dom/index.ts` (remove types, add imports)
+- [x] `src/utils/dom/types.ts` (new)
+- [x] `src/utils/dom/index.ts` (remove types, add imports)
 
 **Validation**:
-- [ ] ✅ `npm run type-check`
-- [ ] ✅ `npm run test`
-- [ ] ✅ `npm run build`
+- [x] ✅ `npm run type-check`
+- [x] ✅ `npm run test`
+- [x] ✅ `npm run build`
 
 **Expected Duration**: 1 hour
 

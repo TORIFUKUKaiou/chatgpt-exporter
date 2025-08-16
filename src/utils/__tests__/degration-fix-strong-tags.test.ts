@@ -6,7 +6,7 @@
 
 import { describe, test, expect, beforeEach } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { htmlToMarkdown } from '../dom-parser';
+import { htmlToMarkdown } from '../dom';
 
 describe('Degration Fix: Strong Tags with Data Attributes', () => {
   beforeEach(() => {

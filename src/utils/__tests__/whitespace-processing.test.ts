@@ -11,7 +11,7 @@ import {
   processSpaces,
   normalizeLineBreaks,
   enhancedWhitespaceProcessing
-} from '../dom-parser';
+} from '../dom';
 
 describe('Enhanced Whitespace and Line Break Processing', () => {
   describe('convertHtmlLineBreaks', () => {

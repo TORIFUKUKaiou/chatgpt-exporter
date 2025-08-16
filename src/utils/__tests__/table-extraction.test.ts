@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { extractAssistantMessage, extractAssistantMessageWithFallback } from '../dom-parser';
+import { extractAssistantMessage, extractAssistantMessageWithFallback } from '../dom';
 
 describe('Table and Heading Extraction Tests', () => {
   beforeEach(() => {
