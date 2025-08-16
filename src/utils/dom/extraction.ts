@@ -3023,19 +3023,53 @@ export function enhancedTextCleanup(
 function preprocessNestedStrongTags(html: string): string {
   let processed = html;
 
-  // Handle nested strong tags within existing markdown bold syntax
-  // Pattern: **text<strong data-attributes>content</strong>more text**
-  processed = processed.replace(
-    /(\*\*[^*]*?)<strong[^>]*>(.*?)<\/strong>([^*]*?\*\*)/gis,
-    (match, beforeStrong, strongContent, afterStrong) => {
-      // Remove the nested strong tags and keep the content
-      return `${beforeStrong}${strongContent}${afterStrong}`;
-    }
-  );
+  // Step 1: Handle all strong tags recursively from innermost to outermost
+  // This approach ensures we catch all nested cases regardless of complexity
+  let maxIterations = 20; // Increase iterations for deeply nested cases
+  let iteration = 0;
 
-  // Handle standalone strong tags with data attributes
-  // This ensures they get converted to markdown bold properly
-  processed = processed.replace(/<strong\s+[^>]*data-[^>]*>(.*?)<\/strong>/gis, '**$1**');
+  while (iteration < maxIterations) {
+    const beforeProcessing = processed;
+
+    // Find and process the innermost strong tags first
+    // This regex matches strong tags that don't contain other strong tags
+    processed = processed.replace(
+      /<strong[^>]*>([^<]*(?:<(?!strong[^>]*>|\/strong>)[^<]*)*)<\/strong>/gi,
+      '**$1**'
+    );
+
+    // If no changes were made, we're done
+    if (beforeProcessing === processed) {
+      break;
+    }
+    iteration++;
+  }
+
+  // Step 2: Fallback - handle any remaining strong tags with a more aggressive approach
+  // This catches edge cases that the recursive approach might miss
+  let fallbackIterations = 10;
+  let fallbackIteration = 0;
+
+  while (fallbackIteration < fallbackIterations && processed.includes('<strong')) {
+    const beforeFallback = processed;
+
+    // Remove any remaining strong tags regardless of content
+    processed = processed.replace(/<strong[^>]*>/gi, '**');
+    processed = processed.replace(/<\/strong>/gi, '**');
+
+    if (beforeFallback === processed) {
+      break;
+    }
+    fallbackIteration++;
+  }
+
+  // Step 3: Clean up multiple consecutive asterisks
+  // Pattern: ****text**** -> **text**, ***text*** -> **text**
+  processed = processed.replace(/\*{3,}/g, '**');
+
+  // Step 4: Handle cases where bold formatting got split
+  // Pattern: **text** **more** -> **textmore** (if they're adjacent)
+  processed = processed.replace(/\*\*([^*]*?)\*\*\s*\*\*([^*]*?)\*\*/g, '**$1$2**');
 
   return processed;
 }
