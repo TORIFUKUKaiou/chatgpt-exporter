@@ -125,21 +125,21 @@ Each task is complete only when ALL pass:
 - All related helper functions for message extraction
 
 **Steps**:
-- [ ] Create `src/utils/dom/extraction.ts`
-- [ ] Copy message extraction functions from `index.ts`
-- [ ] Add necessary imports to `extraction.ts`
-- [ ] Remove copied content from `index.ts`
-- [ ] Add `import` statements to `index.ts` for used functions
-- [ ] Run validation commands
+- [x] Create `src/utils/dom/extraction.ts`
+- [x] Copy message extraction functions from `index.ts`
+- [x] Add necessary imports to `extraction.ts`
+- [x] Remove copied content from `index.ts`
+- [x] Add `import` statements to `index.ts` for used functions
+- [x] Run validation commands
 
 **Files Modified**:
-- [ ] `src/utils/dom/extraction.ts` (new)
-- [ ] `src/utils/dom/index.ts` (remove extraction, add imports)
+- [x] `src/utils/dom/extraction.ts` (new)
+- [x] `src/utils/dom/index.ts` (remove extraction, add imports)
 
 **Validation**:
-- [ ] ✅ `npm run type-check`
-- [ ] ✅ `npm run test`
-- [ ] ✅ `npm run build`
+- [x] ✅ `npm run type-check`
+- [x] ✅ `npm run test`
+- [x] ✅ `npm run build`
 
 **Expected Duration**: 2 hours
 
@@ -149,7 +149,7 @@ Each task is complete only when ALL pass:
 **Objective**: Extract conversation processing functions
 
 **Content to Extract**:
-- `parseConversation` function
+- ~~`parseConversation` function~~ ※ これは、extraction.ts に移動している
 - `getConversationStats` function
 - `validateChatGPTPage` function
 - `isConversationLoaded` function
