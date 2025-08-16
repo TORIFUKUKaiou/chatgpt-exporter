@@ -163,6 +163,10 @@ npm run test             # Run tests once
 npm run test:watch       # Watch mode testing
 npm run test:coverage    # Generate coverage report
 
+# Code Formatting
+npm run format           # Format all code with Prettier (TypeScript, JavaScript, Markdown, CSS, HTML)
+npm run format:check     # Check if code is properly formatted (useful for CI/CD)
+
 # Quality Assurance
 npm run type-check       # TypeScript type checking
 npm run validate         # Full validation (type-check + test + build)
@@ -181,6 +185,14 @@ npm run clean            # Remove dist directory
 - **Utility Functions**: Shared logic in `src/utils/` with comprehensive tests
 - **Path Aliases**: Use `@/` for src root, `@/types/`, `@/utils/` imports
 - **Single Responsibility**: Each module has a focused purpose
+
+### Code Formatting Guidelines
+
+- **Prettier Integration**: Use `npm run format` to format all code consistently
+- **Supported File Types**: TypeScript, JavaScript, Markdown, CSS, HTML
+- **Pre-commit Formatting**: Run `npm run format:check` to verify formatting
+- **Configuration**: Project uses single quotes, 2-space indentation, 100-char line width
+- **Philosophy**: Equivalent to Elixir's `mix format` - zero configuration, consistent results
 
 ### Chrome Extension Architecture
 
