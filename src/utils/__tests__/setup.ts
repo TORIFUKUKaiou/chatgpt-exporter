@@ -12,28 +12,28 @@ const mockChrome = {
       get: vi.fn(),
       set: vi.fn(),
       remove: vi.fn(),
-      clear: vi.fn()
+      clear: vi.fn(),
     },
     onChanged: {
       addListener: vi.fn(),
-      removeListener: vi.fn()
-    }
+      removeListener: vi.fn(),
+    },
   },
   downloads: {
-    download: vi.fn()
+    download: vi.fn(),
   },
   runtime: {
     lastError: null,
     sendMessage: vi.fn(),
     onMessage: {
       addListener: vi.fn(),
-      removeListener: vi.fn()
-    }
+      removeListener: vi.fn(),
+    },
   },
   tabs: {
     query: vi.fn(),
-    sendMessage: vi.fn()
-  }
+    sendMessage: vi.fn(),
+  },
 };
 
 // Make chrome available globally
@@ -48,7 +48,7 @@ global.Blob = vi.fn().mockImplementation((content, options) => ({
   content,
   options,
   size: content?.[0]?.length || 0,
-  type: options?.type || 'text/plain'
+  type: options?.type || 'text/plain',
 })) as any;
 
 // Reset all mocks before each test

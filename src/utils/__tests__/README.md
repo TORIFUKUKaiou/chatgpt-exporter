@@ -7,6 +7,7 @@ This directory contains comprehensive unit tests for the ChatGPT Export Extensio
 ## Test Coverage
 
 ### Overall Coverage Statistics
+
 - **Total Tests**: 103 tests across 3 test files
 - **Test Files**: 3 passed (100%)
 - **Overall Utils Coverage**: 93.63% statement coverage
@@ -14,6 +15,7 @@ This directory contains comprehensive unit tests for the ChatGPT Export Extensio
 ### Individual Module Coverage
 
 #### DOM Parser (`dom-parser.test.ts`)
+
 - **Coverage**: 95.27% statements, 83.63% branches, 100% functions
 - **Tests**: 31 tests
 - **Focus Areas**:
@@ -25,6 +27,7 @@ This directory contains comprehensive unit tests for the ChatGPT Export Extensio
   - Edge cases and malformed DOM handling
 
 #### Export Utilities (`export.test.ts`)
+
 - **Coverage**: 86.81% statements, 86.15% branches, 88.88% functions
 - **Tests**: 32 tests
 - **Focus Areas**:
@@ -37,6 +40,7 @@ This directory contains comprehensive unit tests for the ChatGPT Export Extensio
   - Performance testing with large content
 
 #### Storage Utilities (`storage.test.ts`)
+
 - **Coverage**: 99.22% statements, 98.18% branches, 100% function coverage
 - **Tests**: 40 tests
 - **Focus Areas**:
@@ -50,30 +54,35 @@ This directory contains comprehensive unit tests for the ChatGPT Export Extensio
 ## Test Categories
 
 ### 1. Unit Tests
+
 - Individual function testing with isolated inputs
 - Boundary condition testing
 - Type safety and input validation
 - Return value verification
 
 ### 2. Integration Tests
+
 - Multi-function workflows
 - Chrome API integration
 - Storage lifecycle testing
 - End-to-end data flow validation
 
 ### 3. Error Handling Tests
+
 - Invalid input handling
 - API failure scenarios
 - Graceful degradation testing
 - Error message validation
 
 ### 4. Edge Case Tests
+
 - Empty/null/undefined inputs
 - Malformed data structures
 - Extreme values (large content, many backticks)
 - Browser API unavailability
 
 ### 5. Performance Tests
+
 - Large conversation processing
 - Memory usage validation
 - Processing time verification
@@ -82,17 +91,20 @@ This directory contains comprehensive unit tests for the ChatGPT Export Extensio
 ## Test Infrastructure
 
 ### Framework
+
 - **Vitest**: Modern testing framework with TypeScript support
 - **jsdom**: DOM environment simulation for browser API testing
 - **Coverage**: v8 coverage provider for accurate metrics
 
 ### Mocking Strategy
+
 - Chrome extension APIs fully mocked
 - DOM manipulation utilities
 - File system operations
 - Network requests (where applicable)
 
 ### Test Setup
+
 - Global Chrome API mocks in `setup.ts`
 - Consistent test environment reset
 - Proper cleanup between tests
@@ -101,9 +113,14 @@ This directory contains comprehensive unit tests for the ChatGPT Export Extensio
 ## Key Testing Patterns
 
 ### 1. DOM Testing
+
 ```typescript
 // Create mock DOM elements for testing
-function createMockElement(tagName: string, attributes: Record<string, string>, innerHTML = ''): HTMLElement {
+function createMockElement(
+  tagName: string,
+  attributes: Record<string, string>,
+  innerHTML = ''
+): HTMLElement {
   const element = document.createElement(tagName);
   Object.entries(attributes).forEach(([key, value]) => {
     element.setAttribute(key, value);
@@ -114,20 +131,23 @@ function createMockElement(tagName: string, attributes: Record<string, string>, 
 ```
 
 ### 2. Chrome API Testing
+
 ```typescript
 // Mock Chrome storage operations
 global.chrome.storage.local.get = vi.fn().mockResolvedValue({
-  exportSettings: mockSettings
+  exportSettings: mockSettings,
 });
 ```
 
 ### 3. Error Testing
+
 ```typescript
 // Test error scenarios with proper assertions
 expect(() => exportToMarkdown([])).toThrow('No messages to export');
 ```
 
 ### 4. Async Testing
+
 ```typescript
 // Proper async/await testing
 const result = await ChromeStorageManager.loadSettings();
@@ -137,14 +157,16 @@ expect(result).toEqual(expectedSettings);
 ## Test Data Patterns
 
 ### Mock Conversation Data
+
 ```typescript
 const mockMessages: ConversationMessage[] = [
   { role: 'user', content: 'Test user message' },
-  { role: 'assistant', content: 'Test assistant response' }
+  { role: 'assistant', content: 'Test assistant response' },
 ];
 ```
 
 ### Mock DOM Structures
+
 ```typescript
 // Realistic ChatGPT DOM structure simulation
 document.body.innerHTML = `
@@ -162,6 +184,7 @@ document.body.innerHTML = `
 ## Running Tests
 
 ### Basic Test Execution
+
 ```bash
 npm test                    # Run all tests once
 npm run test:watch         # Run tests in watch mode
@@ -169,6 +192,7 @@ npm run test:coverage      # Run tests with coverage report
 ```
 
 ### Test Output
+
 - All tests pass with comprehensive coverage
 - Expected error logging in stderr (normal behavior for error testing)
 - Performance metrics within acceptable ranges
@@ -177,18 +201,21 @@ npm run test:coverage      # Run tests with coverage report
 ## Maintenance Guidelines
 
 ### Adding New Tests
+
 1. Follow existing naming conventions
 2. Include both positive and negative test cases
 3. Add edge case testing for new functionality
 4. Update coverage expectations if needed
 
 ### Test Organization
+
 - Group related tests in describe blocks
 - Use descriptive test names that explain the scenario
 - Include setup and teardown as needed
 - Mock external dependencies appropriately
 
 ### Coverage Goals
+
 - Maintain >90% statement coverage for utility functions
 - Ensure all error paths are tested
 - Cover edge cases and boundary conditions
@@ -197,11 +224,13 @@ npm run test:coverage      # Run tests with coverage report
 ## Dependencies
 
 ### Testing Framework
+
 - `vitest`: ^1.0.0 - Modern test runner
 - `@vitest/coverage-v8`: ^1.0.0 - Coverage reporting
 - `jsdom`: ^23.0.0 - DOM environment simulation
 
 ### Type Support
+
 - `@types/chrome`: ^0.0.268 - Chrome extension API types
 - TypeScript integration for type-safe testing
 

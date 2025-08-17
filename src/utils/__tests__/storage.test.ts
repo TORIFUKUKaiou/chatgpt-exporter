@@ -19,7 +19,7 @@ describe('ChromeStorageManager', () => {
     test('should load valid settings from storage', async () => {
       const mockSettings: ExportSettings = { format: 'json' };
       global.chrome.storage.local.get = vi.fn().mockResolvedValue({
-        exportSettings: mockSettings
+        exportSettings: mockSettings,
       });
 
       const result = await ChromeStorageManager.loadSettings();
@@ -36,14 +36,14 @@ describe('ChromeStorageManager', () => {
 
       expect(result).toEqual({ format: 'md' });
       expect(global.chrome.storage.local.set).toHaveBeenCalledWith({
-        exportSettings: { format: 'md' }
+        exportSettings: { format: 'md' },
       });
     });
 
     test('should return default settings for invalid stored settings', async () => {
       const invalidSettings = { format: 'invalid' };
       global.chrome.storage.local.get = vi.fn().mockResolvedValue({
-        exportSettings: invalidSettings
+        exportSettings: invalidSettings,
       });
       global.chrome.storage.local.set = vi.fn().mockResolvedValue(undefined);
 
@@ -67,7 +67,7 @@ describe('ChromeStorageManager', () => {
       const result = await ChromeStorageManager.loadSettings();
 
       expect(result).toEqual({ format: 'md' });
-      
+
       global.chrome = originalChrome;
     });
   });
@@ -81,7 +81,7 @@ describe('ChromeStorageManager', () => {
 
       expect(result).toBe(true);
       expect(global.chrome.storage.local.set).toHaveBeenCalledWith({
-        exportSettings: settings
+        exportSettings: settings,
       });
     });
 
@@ -111,7 +111,7 @@ describe('ChromeStorageManager', () => {
       const result = await ChromeStorageManager.saveSettings(settings);
 
       expect(result).toBe(false);
-      
+
       global.chrome = originalChrome;
     });
   });
@@ -141,7 +141,7 @@ describe('ChromeStorageManager', () => {
       const result = await ChromeStorageManager.clearSettings();
 
       expect(result).toBe(false);
-      
+
       global.chrome = originalChrome;
     });
   });
@@ -150,7 +150,7 @@ describe('ChromeStorageManager', () => {
     test('should retrieve all stored data successfully', async () => {
       const mockData = {
         exportSettings: { format: 'md' },
-        otherData: 'test'
+        otherData: 'test',
       };
       global.chrome.storage.local.get = vi.fn().mockResolvedValue(mockData);
 
@@ -175,7 +175,7 @@ describe('ChromeStorageManager', () => {
       const result = await ChromeStorageManager.getAllStoredData();
 
       expect(result).toEqual({});
-      
+
       global.chrome = originalChrome;
     });
   });
@@ -194,7 +194,7 @@ describe('ChromeStorageManager', () => {
       const result = ChromeStorageManager.isStorageAvailable();
 
       expect(result).toBe(false);
-      
+
       global.chrome = originalChrome;
     });
   });
@@ -252,7 +252,7 @@ describe('StorageUtils', () => {
 
       expect(result).toEqual({
         type: 'STORAGE',
-        message: 'Test error'
+        message: 'Test error',
       });
     });
 
@@ -263,7 +263,7 @@ describe('StorageUtils', () => {
       expect(result).toEqual({
         type: 'STORAGE',
         message: 'Test error',
-        details
+        details,
       });
     });
   });
@@ -319,7 +319,7 @@ describe('StorageEventManager', () => {
 
       // Should not throw
       expect(() => StorageEventManager.addListener(callback)).not.toThrow();
-      
+
       global.chrome.storage.onChanged = originalOnChanged;
     });
 
@@ -381,8 +381,8 @@ describe('StorageEventManager', () => {
       const changes = {
         exportSettings: {
           oldValue: { format: 'md' },
-          newValue: { format: 'json' }
-        }
+          newValue: { format: 'json' },
+        },
       };
 
       // Get the handler function that was passed to Chrome
@@ -401,8 +401,8 @@ describe('StorageEventManager', () => {
       const changes = {
         exportSettings: {
           oldValue: { format: 'md' },
-          newValue: { format: 'json' }
-        }
+          newValue: { format: 'json' },
+        },
       };
 
       const chromeHandler = global.chrome.storage.onChanged.addListener.mock.calls[0][0];
@@ -420,8 +420,8 @@ describe('StorageEventManager', () => {
       const changes = {
         otherKey: {
           oldValue: 'old',
-          newValue: 'new'
-        }
+          newValue: 'new',
+        },
       };
 
       const chromeHandler = global.chrome.storage.onChanged.addListener.mock.calls[0][0];
@@ -445,8 +445,8 @@ describe('StorageEventManager', () => {
       const changes = {
         exportSettings: {
           oldValue: { format: 'md' },
-          newValue: { format: 'json' }
-        }
+          newValue: { format: 'json' },
+        },
       };
 
       const chromeHandler = global.chrome.storage.onChanged.addListener.mock.calls[0][0];
@@ -454,7 +454,10 @@ describe('StorageEventManager', () => {
 
       expect(errorCallback).toHaveBeenCalled();
       expect(goodCallback).toHaveBeenCalled();
-      expect(consoleSpy).toHaveBeenCalledWith('Error in storage change listener:', expect.any(Error));
+      expect(consoleSpy).toHaveBeenCalledWith(
+        'Error in storage change listener:',
+        expect.any(Error)
+      );
 
       consoleSpy.mockRestore();
     });
@@ -479,7 +482,7 @@ describe('Integration tests', () => {
 
     // Mock the new settings being returned
     global.chrome.storage.local.get = vi.fn().mockResolvedValue({
-      exportSettings: newSettings
+      exportSettings: newSettings,
     });
 
     // Load the saved settings

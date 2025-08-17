@@ -13,11 +13,11 @@ ChatGPT DOM Parser の改善により、**実証された取りこぼし問題**
 ```typescript
 // 現在のdom-parser.ts L15-21 - 単一セレクター依存
 const SELECTORS = {
-  messageElements: '[data-message-author-role]',        // ← 単一障害点
-  userMessages: '[data-message-author-role="user"]',    // ← 単一障害点  
+  messageElements: '[data-message-author-role]', // ← 単一障害点
+  userMessages: '[data-message-author-role="user"]', // ← 単一障害点
   assistantMessages: '[data-message-author-role="assistant"]', // ← 単一障害点
-  userContent: '.whitespace-pre-wrap',                  // ← 単一障害点
-  assistantContent: '.markdown.prose p[data-start]'    // ← 単一障害点
+  userContent: '.whitespace-pre-wrap', // ← 単一障害点
+  assistantContent: '.markdown.prose p[data-start]', // ← 単一障害点
 };
 ```
 
@@ -35,6 +35,7 @@ const SELECTORS = {
 ### Current Architecture Analysis（実装コード分析）
 
 **既存システム構成**（Task 15で最適化済み）：
+
 ```typescript
 // src/content/content.ts - パフォーマンス監視統合済み
 ConversationPerformanceMonitor.start('conversation_parsing');
@@ -42,7 +43,7 @@ messages = parseConversation();
 ConversationPerformanceMonitor.end('conversation_parsing');
 
 // src/utils/dom-parser.ts - バッチ処理とメモリ管理
-const BATCH_SIZE = 50;  // 既存の最適化値
+const BATCH_SIZE = 50; // 既存の最適化値
 const messages: ConversationMessage[] = new Array(messageElements.length); // pre-allocated
 
 // src/utils/export.ts - 動的バッククォート調整
@@ -51,6 +52,7 @@ const backticks = '`'.repeat(backtickCount);
 ```
 
 **既存の最適化機能**（完全保持必須）：
+
 - `ConversationMemoryManager`: メモリ監視・最適化（50MB threshold）
 - `ConversationPerformanceMonitor`: 性能測定（<13ms for 100 messages）
 - バッチ処理: BATCH_SIZE=50による効率化
@@ -107,6 +109,7 @@ const backticks = '`'.repeat(backtickCount);
 ### 1. Selector Strategy System（具体的実装設計）
 
 #### Interface: `SelectorStrategy`
+
 ```typescript
 interface SelectorStrategy {
   name: string;
@@ -132,6 +135,7 @@ interface SelectorResult {
 ```
 
 #### Implementation: `SELECTOR_STRATEGIES`（具体的セレクター定義）
+
 ```typescript
 const SELECTOR_STRATEGIES: SelectorStrategy[] = [
   {
@@ -142,8 +146,8 @@ const SELECTOR_STRATEGIES: SelectorStrategy[] = [
       userMessages: ['[data-message-author-role="user"]'],
       assistantMessages: ['[data-message-author-role="assistant"]'],
       userContent: ['.whitespace-pre-wrap'],
-      assistantContent: ['.markdown.prose p[data-start]']
-    }
+      assistantContent: ['.markdown.prose p[data-start]'],
+    },
   },
   {
     name: 'fallback_v1_group_based',
@@ -153,8 +157,8 @@ const SELECTOR_STRATEGIES: SelectorStrategy[] = [
       userMessages: ['.group.w-full.text-token-text-primary:has(.whitespace-pre-wrap)'],
       assistantMessages: ['.group.w-full.text-token-text-primary:has(.markdown.prose)'],
       userContent: ['.whitespace-pre-wrap', '.text-base'],
-      assistantContent: ['.markdown.prose p', '.prose p', 'p[data-start]']
-    }
+      assistantContent: ['.markdown.prose p', '.prose p', 'p[data-start]'],
+    },
   },
   {
     name: 'fallback_v2_testid_based',
@@ -164,8 +168,8 @@ const SELECTOR_STRATEGIES: SelectorStrategy[] = [
       userMessages: ['[data-testid^="conversation-turn"]:has(.whitespace-pre-wrap)'],
       assistantMessages: ['[data-testid^="conversation-turn"]:has(.markdown)'],
       userContent: ['.whitespace-pre-wrap', '.text-base', 'div[contenteditable]'],
-      assistantContent: ['.markdown p', '.prose p', 'div[data-message-content]']
-    }
+      assistantContent: ['.markdown p', '.prose p', 'div[data-message-content]'],
+    },
   },
   {
     name: 'fallback_v3_heuristic',
@@ -175,15 +179,16 @@ const SELECTOR_STRATEGIES: SelectorStrategy[] = [
       userMessages: ['div:has(.whitespace-pre-wrap)', 'div:has([contenteditable])'],
       assistantMessages: ['div:has(.markdown)', 'div:has(.prose)'],
       userContent: ['.whitespace-pre-wrap', '.text-base', 'div[contenteditable]', 'p'],
-      assistantContent: ['.markdown p', '.prose p', 'p', 'div[data-content]']
-    }
-  }
+      assistantContent: ['.markdown p', '.prose p', 'p', 'div[data-content]'],
+    },
+  },
 ];
 ```
 
 ### 2. Content Extraction System（具体的抽出方法）
 
 #### Interface: `ExtractionMethod`
+
 ```typescript
 interface ExtractionMethod {
   name: string;
@@ -211,6 +216,7 @@ interface ExtractionResult {
 ```
 
 #### Implementation: `EXTRACTION_METHODS`（具体的抽出方法）
+
 ```typescript
 const EXTRACTION_METHODS: ExtractionMethod[] = [
   {
@@ -220,7 +226,7 @@ const EXTRACTION_METHODS: ExtractionMethod[] = [
       const content = element.textContent || '';
       return options?.decodeEntities ? decodeHtmlEntities(content) : content;
     },
-    validate: (content: string) => content.trim().length > 0
+    validate: (content: string) => content.trim().length > 0,
   },
   {
     name: 'innerText_formatted',
@@ -230,7 +236,7 @@ const EXTRACTION_METHODS: ExtractionMethod[] = [
       const content = htmlElement.innerText || '';
       return options?.decodeEntities ? decodeHtmlEntities(content) : content;
     },
-    validate: (content: string) => content.trim().length > 0
+    validate: (content: string) => content.trim().length > 0,
   },
   {
     name: 'innerHTML_processed',
@@ -244,14 +250,15 @@ const EXTRACTION_METHODS: ExtractionMethod[] = [
       }
       return options?.decodeEntities ? decodeHtmlEntities(content) : content;
     },
-    validate: (content: string) => content.trim().length > 0
-  }
+    validate: (content: string) => content.trim().length > 0,
+  },
 ];
 ```
 
 ### 3. HTML to Markdown Converter（具体的変換ルール）
 
 #### Interface: `MarkdownConversionRule`
+
 ```typescript
 interface MarkdownConversionRule {
   name: string;
@@ -268,7 +275,8 @@ interface MarkdownConverter {
 ```
 
 #### Implementation: `MARKDOWN_CONVERSION_RULES`（20個の具体的ルール）
-```typescript
+
+````typescript
 const MARKDOWN_CONVERSION_RULES: MarkdownConversionRule[] = [
   // 見出し変換（h1-h6）
   { name: 'h1', pattern: /<h1[^>]*>(.*?)<\/h1>/gi, replacement: '# $1', priority: 1 },
@@ -277,48 +285,92 @@ const MARKDOWN_CONVERSION_RULES: MarkdownConversionRule[] = [
   { name: 'h4', pattern: /<h4[^>]*>(.*?)<\/h4>/gi, replacement: '#### $1', priority: 4 },
   { name: 'h5', pattern: /<h5[^>]*>(.*?)<\/h5>/gi, replacement: '##### $1', priority: 5 },
   { name: 'h6', pattern: /<h6[^>]*>(.*?)<\/h6>/gi, replacement: '###### $1', priority: 6 },
-  
+
   // 強調・斜体変換
   { name: 'strong', pattern: /<strong[^>]*>(.*?)<\/strong>/gi, replacement: '**$1**', priority: 7 },
   { name: 'b', pattern: /<b[^>]*>(.*?)<\/b>/gi, replacement: '**$1**', priority: 8 },
   { name: 'em', pattern: /<em[^>]*>(.*?)<\/em>/gi, replacement: '*$1*', priority: 9 },
   { name: 'i', pattern: /<i[^>]*>(.*?)<\/i>/gi, replacement: '*$1*', priority: 10 },
-  
+
   // コード変換
   { name: 'code', pattern: /<code[^>]*>(.*?)<\/code>/gi, replacement: '`$1`', priority: 11 },
-  { name: 'pre_code', pattern: /<pre[^>]*><code[^>]*>(.*?)<\/code><\/pre>/gi, replacement: '```\n$1\n```', priority: 12 },
+  {
+    name: 'pre_code',
+    pattern: /<pre[^>]*><code[^>]*>(.*?)<\/code><\/pre>/gi,
+    replacement: '```\n$1\n```',
+    priority: 12,
+  },
   { name: 'pre', pattern: /<pre[^>]*>(.*?)<\/pre>/gi, replacement: '```\n$1\n```', priority: 13 },
-  
+
   // リンク・引用・改行変換
-  { name: 'link', pattern: /<a[^>]*href=["']([^"']*)["'][^>]*>(.*?)<\/a>/gi, replacement: '[$2]($1)', priority: 14 },
-  { name: 'blockquote', pattern: /<blockquote[^>]*>(.*?)<\/blockquote>/gi, replacement: '> $1', priority: 15 },
+  {
+    name: 'link',
+    pattern: /<a[^>]*href=["']([^"']*)["'][^>]*>(.*?)<\/a>/gi,
+    replacement: '[$2]($1)',
+    priority: 14,
+  },
+  {
+    name: 'blockquote',
+    pattern: /<blockquote[^>]*>(.*?)<\/blockquote>/gi,
+    replacement: '> $1',
+    priority: 15,
+  },
   { name: 'br', pattern: /<br\s*\/?>/gi, replacement: '\n', priority: 16 },
-  
+
   // リスト変換
-  { name: 'ol', pattern: /<ol[^>]*>(.*?)<\/ol>/gi, replacement: (match, content) => {
-    return content.replace(/<li[^>]*>(.*?)<\/li>/gi, (_, item, index) => `${index + 1}. ${item}\n`);
-  }, priority: 17 },
-  { name: 'ul', pattern: /<ul[^>]*>(.*?)<\/ul>/gi, replacement: (match, content) => {
-    return content.replace(/<li[^>]*>(.*?)<\/li>/gi, '- $1\n');
-  }, priority: 18 },
-  
+  {
+    name: 'ol',
+    pattern: /<ol[^>]*>(.*?)<\/ol>/gi,
+    replacement: (match, content) => {
+      return content.replace(
+        /<li[^>]*>(.*?)<\/li>/gi,
+        (_, item, index) => `${index + 1}. ${item}\n`
+      );
+    },
+    priority: 17,
+  },
+  {
+    name: 'ul',
+    pattern: /<ul[^>]*>(.*?)<\/ul>/gi,
+    replacement: (match, content) => {
+      return content.replace(/<li[^>]*>(.*?)<\/li>/gi, '- $1\n');
+    },
+    priority: 18,
+  },
+
   // HTMLエンティティ変換
   { name: 'entities_nbsp', pattern: /&nbsp;/gi, replacement: ' ', priority: 19 },
-  { name: 'entities_common', pattern: /&(amp|lt|gt|quot|#39|#x27|#x2F);/gi, replacement: (match, entity) => {
-    const entityMap: Record<string, string> = {
-      'amp': '&', 'lt': '<', 'gt': '>', 'quot': '"', '#39': "'", '#x27': "'", '#x2F': '/'
-    };
-    return entityMap[entity] || match;
-  }, priority: 20 }
+  {
+    name: 'entities_common',
+    pattern: /&(amp|lt|gt|quot|#39|#x27|#x2F);/gi,
+    replacement: (match, entity) => {
+      const entityMap: Record<string, string> = {
+        amp: '&',
+        lt: '<',
+        gt: '>',
+        quot: '"',
+        '#39': "'",
+        '#x27': "'",
+        '#x2F': '/',
+      };
+      return entityMap[entity] || match;
+    },
+    priority: 20,
+  },
 ];
-```
+````
 
 ### 4. Enhanced Error Handling（具体的エラー処理）
 
 #### Interface: `ParsingError`
+
 ```typescript
 interface ParsingError extends Error {
-  type: 'SELECTOR_FAILURE' | 'EXTRACTION_FAILURE' | 'CONVERSION_FAILURE' | 'PERFORMANCE_DEGRADATION';
+  type:
+    | 'SELECTOR_FAILURE'
+    | 'EXTRACTION_FAILURE'
+    | 'CONVERSION_FAILURE'
+    | 'PERFORMANCE_DEGRADATION';
   details: {
     attemptedStrategies?: string[];
     failedSelectors?: string[];
@@ -342,18 +394,19 @@ interface ParsingLogger {
 ```
 
 #### Implementation: `EnhancedErrorHandler`
+
 ```typescript
 class EnhancedErrorHandler {
   private static readonly MAX_RECOVERY_ATTEMPTS = 3;
   private static readonly PERFORMANCE_THRESHOLD_MS = 100; // 100ms per message
-  
+
   static async handleParsingError(
-    error: ParsingError, 
+    error: ParsingError,
     context: ParsingContext
   ): Promise<ConversationMessage[]> {
     // ConversationPerformanceMonitorと統合
     ConversationPerformanceMonitor.start('error_recovery');
-    
+
     try {
       switch (error.type) {
         case 'SELECTOR_FAILURE':
@@ -369,28 +422,32 @@ class EnhancedErrorHandler {
       }
     } finally {
       const recoveryTime = ConversationPerformanceMonitor.end('error_recovery');
-      
+
       // メモリクリーンアップ（既存機能活用）
       if (recoveryTime > this.PERFORMANCE_THRESHOLD_MS) {
         ConversationMemoryManager.cleanup();
       }
     }
   }
-  
-  private static async recoverFromSelectorFailure(context: ParsingContext): Promise<ConversationMessage[]> {
+
+  private static async recoverFromSelectorFailure(
+    context: ParsingContext
+  ): Promise<ConversationMessage[]> {
     // 既存のBATCH_SIZE=50を維持した復旧処理
     const BATCH_SIZE = 50;
     const messages: ConversationMessage[] = [];
-    
+
     // ヒューリスティック検出による復旧
-    const heuristicElements = document.querySelectorAll('div[class*="group"], div[class*="message"]');
-    
+    const heuristicElements = document.querySelectorAll(
+      'div[class*="group"], div[class*="message"]'
+    );
+
     for (let i = 0; i < heuristicElements.length; i += BATCH_SIZE) {
       const batch = Array.from(heuristicElements).slice(i, i + BATCH_SIZE);
       const batchMessages = await this.processHeuristicBatch(batch);
       messages.push(...batchMessages);
     }
-    
+
     return messages;
   }
 }
@@ -399,6 +456,7 @@ class EnhancedErrorHandler {
 ## 📊 Data Models（具体的データ構造）
 
 ### Enhanced ConversationMessage
+
 ```typescript
 // 既存のConversationMessage（src/types/types.ts）を拡張
 interface EnhancedConversationMessage extends ConversationMessage {
@@ -423,6 +481,7 @@ interface EnhancedConversationMessage extends ConversationMessage {
 ```
 
 ### Enhanced Parsing Statistics
+
 ```typescript
 // 既存のgetConversationStats()を拡張
 interface EnhancedParsingStatistics {
@@ -431,7 +490,7 @@ interface EnhancedParsingStatistics {
   userMessages: number;
   assistantMessages: number;
   hasContent: boolean;
-  
+
   // 新規追加の詳細情報
   detectionResults: {
     primaryStrategy: string;
@@ -439,20 +498,20 @@ interface EnhancedParsingStatistics {
     successRate: number; // 0-1
     averageQualityScore: number; // 0-100
   };
-  
+
   extractionResults: {
     methodsUsed: string[];
     averageExtractionTime: number;
     totalContentLength: number;
     emptyMessagesFiltered: number;
   };
-  
+
   conversionResults: {
     htmlElementsProcessed: number;
     markdownElementsGenerated: number;
     conversionRulesApplied: Record<string, number>;
   };
-  
+
   // パフォーマンス情報（既存のConversationPerformanceMonitorと統合）
   performanceMetrics: {
     totalProcessingTime: number;
@@ -476,11 +535,12 @@ interface EnhancedParsingStatistics {
 ### 1. Graceful Degradation Strategy（段階的劣化戦略）
 
 **Level 1: Primary Strategy Failure（主戦略失敗）**
+
 ```typescript
 // 現在の `[data-message-author-role]` が失敗した場合
 async function handlePrimaryFailure(): Promise<SelectorResult> {
   ConversationPerformanceMonitor.start('fallback_strategy');
-  
+
   try {
     // fallback_v1_group_based戦略を試行
     const result = await trySelector(SELECTOR_STRATEGIES[1]);
@@ -488,7 +548,7 @@ async function handlePrimaryFailure(): Promise<SelectorResult> {
       console.log('Primary strategy failed, fallback_v1 succeeded');
       return result;
     }
-    
+
     // fallback_v2_testid_based戦略を試行
     return await trySelector(SELECTOR_STRATEGIES[2]);
   } finally {
@@ -498,22 +558,24 @@ async function handlePrimaryFailure(): Promise<SelectorResult> {
 ```
 
 **Level 2: Multiple Strategy Failure（複数戦略失敗）**
+
 ```typescript
 async function handleMultipleFailure(): Promise<ConversationMessage[]> {
   // ヒューリスティック検出を試行
   const heuristicResult = await tryHeuristicDetection();
-  
+
   if (heuristicResult.length > 0) {
     console.warn(`Heuristic detection recovered ${heuristicResult.length} messages`);
     return heuristicResult;
   }
-  
+
   // 部分的成功でも結果を返す
   return await tryPartialExtraction();
 }
 ```
 
 **Level 3: Complete Failure（完全失敗）**
+
 ```typescript
 function handleCompleteFailure(errors: ParsingError[]): never {
   const detailedError = new ParsingError('All extraction strategies failed', {
@@ -521,18 +583,18 @@ function handleCompleteFailure(errors: ParsingError[]): never {
     details: {
       attemptedStrategies: SELECTOR_STRATEGIES.map(s => s.name),
       failedSelectors: errors.map(e => e.details.failedSelectors).flat(),
-      performanceMetrics: ConversationPerformanceMonitor.getMetrics()
+      performanceMetrics: ConversationPerformanceMonitor.getMetrics(),
     },
-    recoverable: false
+    recoverable: false,
   });
-  
+
   // デバッグ用の詳細ログを出力
   console.error('Complete parsing failure:', {
     strategies: detailedError.details.attemptedStrategies,
     selectors: detailedError.details.failedSelectors,
-    performance: detailedError.details.performanceMetrics
+    performance: detailedError.details.performanceMetrics,
   });
-  
+
   throw detailedError;
 }
 ```
@@ -542,20 +604,22 @@ function handleCompleteFailure(errors: ParsingError[]): never {
 ```typescript
 class ParsingErrorRecovery {
   private static readonly RECOVERY_TIMEOUT_MS = 10000; // 10秒
-  private static readonly MAX_MEMORY_USAGE_MB = 100;   // 100MB
-  
+  private static readonly MAX_MEMORY_USAGE_MB = 100; // 100MB
+
   static async attemptRecovery(error: ParsingError): Promise<ConversationMessage[]> {
     // パフォーマンス監視を統合
     ConversationPerformanceMonitor.start('error_recovery');
-    
+
     try {
       // メモリ使用量チェック
       const memoryUsage = ConversationMemoryManager.getApproximateMemoryUsage();
       if (memoryUsage > this.MAX_MEMORY_USAGE_MB) {
         ConversationMemoryManager.cleanup();
-        console.warn(`Memory cleanup performed: ${memoryUsage}MB -> ${ConversationMemoryManager.getApproximateMemoryUsage()}MB`);
+        console.warn(
+          `Memory cleanup performed: ${memoryUsage}MB -> ${ConversationMemoryManager.getApproximateMemoryUsage()}MB`
+        );
       }
-      
+
       switch (error.type) {
         case 'SELECTOR_FAILURE':
           return await this.tryHeuristicDetection();
@@ -570,34 +634,34 @@ class ParsingErrorRecovery {
       }
     } finally {
       const recoveryTime = ConversationPerformanceMonitor.end('error_recovery');
-      
+
       if (recoveryTime > this.RECOVERY_TIMEOUT_MS) {
         console.warn(`Recovery took ${recoveryTime}ms, exceeding timeout`);
       }
-      
+
       // 最終メモリクリーンアップ
       ConversationMemoryManager.cleanup();
     }
   }
-  
+
   // 既存のバッチ処理を維持したヒューリスティック検出
   private static async tryHeuristicDetection(): Promise<ConversationMessage[]> {
     const BATCH_SIZE = 50; // 既存の値を維持
     const messages: ConversationMessage[] = [];
-    
+
     // ヒューリスティック要素の検出
     const candidateElements = document.querySelectorAll(
       'div[class*="group"], div[class*="message"], div[class*="conversation"]'
     );
-    
+
     console.log(`Heuristic detection found ${candidateElements.length} candidate elements`);
-    
+
     // バッチ処理で要素を処理
     for (let i = 0; i < candidateElements.length; i += BATCH_SIZE) {
       const batch = Array.from(candidateElements).slice(i, i + BATCH_SIZE);
       const batchMessages = await this.processHeuristicBatch(batch);
       messages.push(...batchMessages);
-      
+
       // メモリ使用量チェック
       if (i % (BATCH_SIZE * 2) === 0) {
         const memoryUsage = ConversationMemoryManager.getApproximateMemoryUsage();
@@ -606,43 +670,43 @@ class ParsingErrorRecovery {
         }
       }
     }
-    
+
     return messages;
   }
-  
+
   private static async processHeuristicBatch(elements: Element[]): Promise<ConversationMessage[]> {
     const messages: ConversationMessage[] = [];
-    
+
     for (const element of elements) {
       try {
         // ヒューリスティックな役割検出
         const role = this.detectRoleHeuristically(element as HTMLElement);
         if (!role) continue;
-        
+
         // 複数抽出方法を試行
         const content = await this.extractContentWithFallback(element as HTMLElement);
         if (!content || content.trim().length === 0) continue;
-        
+
         messages.push({
           role,
-          content: content.trim()
+          content: content.trim(),
         });
       } catch (error) {
         console.warn('Heuristic processing failed for element:', error);
         continue;
       }
     }
-    
+
     return messages;
   }
-  
+
   private static detectRoleHeuristically(element: HTMLElement): 'user' | 'assistant' | null {
     // data属性による検出
     const dataRole = element.getAttribute('data-message-author-role');
     if (dataRole === 'user' || dataRole === 'assistant') {
       return dataRole;
     }
-    
+
     // クラス名による検出
     const className = element.className.toLowerCase();
     if (className.includes('user') || element.querySelector('.whitespace-pre-wrap')) {
@@ -651,14 +715,14 @@ class ParsingErrorRecovery {
     if (className.includes('assistant') || element.querySelector('.markdown, .prose')) {
       return 'assistant';
     }
-    
+
     // コンテンツベースの検出
     const hasCodeBlocks = element.querySelector('pre, code');
     const hasMarkdown = element.querySelector('.markdown, .prose');
     if (hasCodeBlocks || hasMarkdown) {
       return 'assistant';
     }
-    
+
     // 親要素からの推測
     const parent = element.parentElement;
     if (parent) {
@@ -667,10 +731,10 @@ class ParsingErrorRecovery {
         return parentRole;
       }
     }
-    
+
     return null;
   }
-  
+
   private static async extractContentWithFallback(element: HTMLElement): Promise<string> {
     // EXTRACTION_METHODSを順次試行
     for (const method of EXTRACTION_METHODS) {
@@ -678,9 +742,9 @@ class ParsingErrorRecovery {
         const content = method.extract(element, {
           preserveMarkdown: true,
           cleanupHtml: true,
-          decodeEntities: true
+          decodeEntities: true,
         });
-        
+
         if (method.validate(content)) {
           return content;
         }
@@ -689,7 +753,7 @@ class ParsingErrorRecovery {
         continue;
       }
     }
-    
+
     // 最後の手段：プレーンテキスト抽出
     return element.textContent?.trim() || '';
   }
@@ -701,6 +765,7 @@ class ParsingErrorRecovery {
 ### 1. Unit Testing（単体テスト）
 
 **Selector Strategy Testing（セレクター戦略テスト）**
+
 ```typescript
 describe('Selector Strategy System', () => {
   test('should try all strategies in priority order', async () => {
@@ -712,7 +777,7 @@ describe('Selector Strategy System', () => {
       expect(result).toHaveProperty('performanceMetrics');
     }
   });
-  
+
   test('should handle :has() selector compatibility', () => {
     // ブラウザ互換性テスト
     const hasSupport = CSS.supports('selector(:has(div))');
@@ -725,29 +790,30 @@ describe('Selector Strategy System', () => {
 ```
 
 **Content Extraction Testing（コンテンツ抽出テスト）**
+
 ```typescript
 describe('Content Extraction Methods', () => {
   test('should extract content with all methods', () => {
     const testElement = createMockElement('div', {}, 'Test content');
-    
+
     for (const method of EXTRACTION_METHODS) {
       const content = method.extract(testElement, {
         preserveMarkdown: true,
-        decodeEntities: true
+        decodeEntities: true,
       });
-      
+
       expect(method.validate(content)).toBe(true);
       expect(content.trim().length).toBeGreaterThan(0);
     }
   });
-  
+
   test('should handle HTML entities correctly', () => {
     const testCases = [
       { input: '&nbsp;Test&nbsp;', expected: ' Test ' },
       { input: '&amp;Test&amp;', expected: '&Test&' },
-      { input: '&lt;code&gt;', expected: '<code>' }
+      { input: '&lt;code&gt;', expected: '<code>' },
     ];
-    
+
     testCases.forEach(({ input, expected }) => {
       const result = decodeHtmlEntities(input);
       expect(result).toBe(expected);
@@ -757,7 +823,8 @@ describe('Content Extraction Methods', () => {
 ```
 
 **Markdown Conversion Testing（マークダウン変換テスト）**
-```typescript
+
+````typescript
 describe('HTML to Markdown Conversion', () => {
   test('should convert all 20 HTML elements correctly', () => {
     const testCases = [
@@ -771,70 +838,70 @@ describe('HTML to Markdown Conversion', () => {
       { html: '<blockquote>quote</blockquote>', expected: '> quote' },
       { html: '<br>', expected: '\n' },
       { html: '<ol><li>Item 1</li><li>Item 2</li></ol>', expected: '1. Item 1\n2. Item 2\n' },
-      { html: '<ul><li>Item</li></ul>', expected: '- Item\n' }
+      { html: '<ul><li>Item</li></ul>', expected: '- Item\n' },
     ];
-    
+
     testCases.forEach(({ html, expected }) => {
       const result = htmlToMarkdown(html);
       expect(result).toBe(expected);
     });
   });
-  
+
   test('should handle nested HTML structures', () => {
     const nestedHtml = '<div><h2>Title</h2><p><strong>Bold</strong> and <em>italic</em></p></div>';
     const expected = '## Title\n**Bold** and *italic*';
-    
+
     const result = htmlToMarkdown(nestedHtml);
     expect(result).toBe(expected);
   });
-  
+
   test('should integrate with existing backtick adjustment', () => {
     const codeWithBackticks = '<pre><code>```javascript\nconsole.log("test");\n```</code></pre>';
     const result = htmlToMarkdown(codeWithBackticks);
-    
+
     // 既存のdetermineBacktickCount()機能との統合確認
     expect(result).toMatch(/^`{4,}\n.*\n`{4,}$/s);
   });
 });
-```
+````
 
 ### 2. Integration Testing（統合テスト）
 
 **End-to-End Parsing Testing（エンドツーエンドテスト）**
+
 ```typescript
 describe('Enhanced DOM Parser Integration', () => {
   test('should maintain existing parseConversation interface', async () => {
     // 既存インターフェースの完全互換性確認
     const messages = parseConversation();
-    
+
     expect(Array.isArray(messages)).toBe(true);
-    expect(messages.every(msg => 
-      typeof msg.role === 'string' && 
-      typeof msg.content === 'string'
-    )).toBe(true);
+    expect(
+      messages.every(msg => typeof msg.role === 'string' && typeof msg.content === 'string')
+    ).toBe(true);
   });
-  
+
   test('should integrate with existing performance monitoring', async () => {
     ConversationPerformanceMonitor.clear();
     ConversationPerformanceMonitor.start('test_parsing');
-    
+
     const messages = parseConversation();
     const duration = ConversationPerformanceMonitor.end('test_parsing');
-    
+
     expect(duration).toBeGreaterThan(0);
     expect(messages.length).toBeGreaterThan(0);
   });
-  
+
   test('should maintain memory efficiency with large conversations', async () => {
     const initialMemory = ConversationMemoryManager.getApproximateMemoryUsage();
-    
+
     // 大量メッセージのシミュレーション
     const largeConversation = generateMockConversation(500);
     const messages = parseConversation();
-    
+
     const finalMemory = ConversationMemoryManager.getApproximateMemoryUsage();
     const memoryIncrease = finalMemory - initialMemory;
-    
+
     // メモリ使用量が閾値以下であることを確認
     expect(memoryIncrease).toBeLessThan(ConversationMemoryManager.MEMORY_THRESHOLD_MB);
   });
@@ -844,44 +911,45 @@ describe('Enhanced DOM Parser Integration', () => {
 ### 3. Performance Testing（パフォーマンステスト）
 
 **Parsing Performance（解析性能テスト）**
+
 ```typescript
 describe('Enhanced Performance Optimizations', () => {
   test('should maintain existing benchmark (<13ms for 100 messages)', async () => {
     const mockMessages = generateMockConversation(100);
-    
+
     ConversationPerformanceMonitor.start('benchmark_test');
     const messages = parseConversation();
     const duration = ConversationPerformanceMonitor.end('benchmark_test');
-    
+
     // 既存のベンチマーク基準を維持
     expect(duration).toBeLessThan(13); // <13ms for 100 messages
     expect(messages.length).toBe(100);
   });
-  
+
   test('should handle fallback strategies within performance budget', async () => {
     // 主戦略を意図的に失敗させる
     mockSelectorFailure('[data-message-author-role]');
-    
+
     ConversationPerformanceMonitor.start('fallback_performance');
     const messages = parseConversation();
     const duration = ConversationPerformanceMonitor.end('fallback_performance');
-    
+
     // フォールバック戦略でも性能基準内
     expect(duration).toBeLessThan(50); // フォールバック許容時間
     expect(messages.length).toBeGreaterThan(0);
   });
-  
+
   test('should optimize memory usage with batch processing', async () => {
     const initialMemory = ConversationMemoryManager.getApproximateMemoryUsage();
-    
+
     // 大量メッセージでのバッチ処理テスト
     const largeConversation = generateMockConversation(1000);
     const messages = parseConversation();
-    
+
     const peakMemory = ConversationMemoryManager.getApproximateMemoryUsage();
     ConversationMemoryManager.cleanup();
     const finalMemory = ConversationMemoryManager.getApproximateMemoryUsage();
-    
+
     // バッチ処理によるメモリ効率確認
     expect(peakMemory - initialMemory).toBeLessThan(100); // 100MB以下
     expect(finalMemory).toBeLessThanOrEqual(initialMemory + 10); // クリーンアップ効果
@@ -897,25 +965,25 @@ describe('Error Recovery Mechanisms', () => {
     // 全セレクター戦略を段階的に失敗させる
     const failureScenarios = [
       'current_stable',
-      'fallback_v1_group_based', 
-      'fallback_v2_testid_based'
+      'fallback_v1_group_based',
+      'fallback_v2_testid_based',
     ];
-    
+
     for (const failedStrategy of failureScenarios) {
       mockSelectorFailure(failedStrategy);
-      
+
       const messages = await ParsingErrorRecovery.attemptRecovery(
         new ParsingError('Selector failure', {
           type: 'SELECTOR_FAILURE',
           details: { attemptedStrategies: [failedStrategy] },
-          recoverable: true
+          recoverable: true,
         })
       );
-      
+
       expect(messages.length).toBeGreaterThan(0);
     }
   });
-  
+
   test('should provide detailed error information', async () => {
     try {
       // 完全失敗シナリオ
@@ -934,6 +1002,7 @@ describe('Error Recovery Mechanisms', () => {
 ## 🚀 Implementation Phases（具体的実装フェーズ）
 
 ### Phase 0: Problem Validation and Evidence Collection（問題実証フェーズ）
+
 **期間**: 1-2日
 **目的**: 実際の問題を実証し、具体的な改善対象を特定
 
@@ -952,13 +1021,14 @@ interface ProblemEvidenceReport {
   };
   performanceBaseline: {
     currentBenchmark: number; // ms per 100 messages
-    memoryUsage: number;      // MB
-    batchEfficiency: number;  // messages per batch
+    memoryUsage: number; // MB
+    batchEfficiency: number; // messages per batch
   };
 }
 ```
 
 ### Phase 1: DOM構造変更対応（Requirement 1）
+
 **期間**: 3-4日
 **目的**: セレクター戦略システムの実装と既存最適化の統合
 
@@ -966,10 +1036,10 @@ interface ProblemEvidenceReport {
 // Phase 1の実装目標
 class SelectorStrategyManager {
   private static readonly strategies = SELECTOR_STRATEGIES;
-  
+
   static async findMessages(): Promise<SelectorResult> {
     ConversationPerformanceMonitor.start('selector_strategy');
-    
+
     for (const strategy of this.strategies) {
       try {
         const result = await this.tryStrategy(strategy);
@@ -982,26 +1052,26 @@ class SelectorStrategyManager {
         continue;
       }
     }
-    
+
     // 全戦略失敗時のヒューリスティック検出
     return await this.tryHeuristicDetection();
   }
-  
+
   private static async tryStrategy(strategy: SelectorStrategy): Promise<SelectorResult> {
     const startTime = performance.now();
-    
+
     try {
       const elements = document.querySelectorAll(strategy.selectors.messageElements[0]);
       const endTime = performance.now();
-      
+
       return {
         strategy: strategy.name,
         elements,
         success: elements.length > 0,
         performanceMetrics: {
           attemptTime: endTime - startTime,
-          elementCount: elements.length
-        }
+          elementCount: elements.length,
+        },
       };
     } catch (error) {
       return {
@@ -1010,8 +1080,8 @@ class SelectorStrategyManager {
         success: false,
         performanceMetrics: {
           attemptTime: performance.now() - startTime,
-          elementCount: 0
-        }
+          elementCount: 0,
+        },
       };
     }
   }
@@ -1019,6 +1089,7 @@ class SelectorStrategyManager {
 ```
 
 ### Phase 2: テキスト抽出品質向上（Requirement 2）
+
 **期間**: 3-4日
 **目的**: 複数抽出方法のフォールバック実装
 
@@ -1027,22 +1098,25 @@ class SelectorStrategyManager {
 class ContentExtractor {
   static extractWithFallback(element: HTMLElement, role: 'user' | 'assistant'): ExtractionResult {
     ConversationPerformanceMonitor.start('content_extraction');
-    
-    const methods = role === 'user' ? 
-      EXTRACTION_METHODS.filter(m => m.name.includes('textContent') || m.name.includes('innerText')) :
-      EXTRACTION_METHODS; // アシスタントは全方法を試行
-    
+
+    const methods =
+      role === 'user'
+        ? EXTRACTION_METHODS.filter(
+            m => m.name.includes('textContent') || m.name.includes('innerText')
+          )
+        : EXTRACTION_METHODS; // アシスタントは全方法を試行
+
     for (const method of methods) {
       try {
         const content = method.extract(element, {
           preserveMarkdown: role === 'assistant',
           cleanupHtml: true,
-          decodeEntities: true
+          decodeEntities: true,
         });
-        
+
         if (method.validate(content)) {
           const extractionTime = ConversationPerformanceMonitor.end('content_extraction');
-          
+
           return {
             content,
             method: method.name,
@@ -1050,8 +1124,8 @@ class ContentExtractor {
             metadata: {
               originalLength: element.innerHTML.length,
               processedLength: content.length,
-              extractionTime
-            }
+              extractionTime,
+            },
           };
         }
       } catch (error) {
@@ -1059,37 +1133,38 @@ class ContentExtractor {
         continue;
       }
     }
-    
+
     ConversationPerformanceMonitor.end('content_extraction');
     throw new ParsingError('All extraction methods failed', {
       type: 'EXTRACTION_FAILURE',
       details: { elementInfo: element.tagName + '.' + element.className },
-      recoverable: true
+      recoverable: true,
     });
   }
 }
 ```
 
 ### Phase 3: マークダウン構造変換（Requirement 3）
+
 **期間**: 4-5日
 **目的**: 20個の変換ルール実装と既存機能統合
 
-```typescript
+````typescript
 // Phase 3の実装目標
 class HTMLToMarkdownConverter {
   private static readonly rules = MARKDOWN_CONVERSION_RULES;
-  
+
   static convert(html: string): string {
     if (!html || typeof html !== 'string') {
       return '';
     }
-    
+
     let result = html;
-    
+
     // 既存のコードブロック保護機能との統合
     const codeBlocks = this.extractCodeBlocks(result);
     const protectedResult = this.protectCodeBlocks(result, codeBlocks);
-    
+
     // 20個の変換ルールを優先度順に適用
     for (const rule of this.rules.sort((a, b) => a.priority - b.priority)) {
       try {
@@ -1103,25 +1178,26 @@ class HTMLToMarkdownConverter {
         continue;
       }
     }
-    
+
     // コードブロック保護を解除
     result = this.restoreCodeBlocks(protectedResult, codeBlocks);
-    
+
     // 既存のdetermineBacktickCount()機能との統合
     return this.adjustBackticks(result);
   }
-  
+
   private static adjustBackticks(content: string): string {
     // 既存のexport.tsの機能を活用
     const backtickCount = determineBacktickCount(content);
-    
+
     // コードブロックのバッククォート数を動的調整
     return content.replace(/```/g, '`'.repeat(Math.max(3, backtickCount)));
   }
 }
-```
+````
 
 ### Phase 4: エラーハンドリング強化（Requirement 4）
+
 **期間**: 2-3日
 **目的**: 詳細ログ機能と統合テスト
 
@@ -1129,28 +1205,28 @@ class HTMLToMarkdownConverter {
 // Phase 4の実装目標
 class EnhancedParsingLogger {
   private static logs: ParsingLog[] = [];
-  
+
   static logStrategy(strategy: string, success: boolean, metrics: PerformanceMetrics): void {
     this.logs.push({
       type: 'STRATEGY',
       timestamp: Date.now(),
-      data: { strategy, success, metrics }
+      data: { strategy, success, metrics },
     });
-    
+
     // ConversationPerformanceMonitorと統合
     ConversationPerformanceMonitor.getMetrics()[`strategy_${strategy}`] = metrics.attemptTime;
   }
-  
+
   static getDetailedReport(): DetailedParsingReport {
     const strategies = this.logs.filter(log => log.type === 'STRATEGY');
     const extractions = this.logs.filter(log => log.type === 'EXTRACTION');
     const conversions = this.logs.filter(log => log.type === 'CONVERSION');
-    
+
     return {
       summary: {
         totalOperations: this.logs.length,
         successRate: this.calculateSuccessRate(),
-        averagePerformance: this.calculateAveragePerformance()
+        averagePerformance: this.calculateAveragePerformance(),
       },
       strategies: {
         attempted: strategies.map(s => s.data.strategy),
@@ -1158,29 +1234,30 @@ class EnhancedParsingLogger {
         performanceMetrics: strategies.reduce((acc, s) => {
           acc[s.data.strategy] = s.data.metrics;
           return acc;
-        }, {})
+        }, {}),
       },
       extractions: {
         methodsUsed: extractions.map(e => e.data.method),
         averageTime: this.calculateAverageExtractionTime(extractions),
-        failureReasons: extractions.filter(e => !e.data.success).map(e => e.data.error)
+        failureReasons: extractions.filter(e => !e.data.success).map(e => e.data.error),
       },
       conversions: {
         rulesApplied: conversions.map(c => c.data.rule),
         totalElementsProcessed: conversions.reduce((sum, c) => sum + c.data.elementCount, 0),
-        conversionEfficiency: this.calculateConversionEfficiency(conversions)
+        conversionEfficiency: this.calculateConversionEfficiency(conversions),
       },
       performance: ConversationPerformanceMonitor.getMetrics(),
       memory: {
         peakUsage: ConversationMemoryManager.getApproximateMemoryUsage(),
-        cleanupEvents: this.logs.filter(log => log.type === 'MEMORY_CLEANUP').length
-      }
+        cleanupEvents: this.logs.filter(log => log.type === 'MEMORY_CLEANUP').length,
+      },
     };
   }
 }
 ```
 
 ### Phase 5: 統合テストと最適化検証（Final Integration）
+
 **期間**: 2-3日
 **目的**: 既存機能との完全統合と品質保証
 
@@ -1193,60 +1270,61 @@ class IntegrationValidator {
       performanceBenchmark: await this.validatePerformanceBenchmark(),
       memoryEfficiency: await this.validateMemoryEfficiency(),
       errorHandling: await this.validateErrorHandling(),
-      existingTestCompatibility: await this.validateExistingTests()
+      existingTestCompatibility: await this.validateExistingTests(),
     };
-    
+
     return report;
   }
-  
+
   private static async validateInterfaceCompatibility(): Promise<boolean> {
     // 既存のparseConversation()インターフェース完全互換性確認
     try {
       const messages = parseConversation();
-      
+
       // 既存の型定義との互換性確認
-      const isCompatible = messages.every(msg => 
-        typeof msg.role === 'string' &&
-        (msg.role === 'user' || msg.role === 'assistant') &&
-        typeof msg.content === 'string' &&
-        msg.content.length > 0
+      const isCompatible = messages.every(
+        msg =>
+          typeof msg.role === 'string' &&
+          (msg.role === 'user' || msg.role === 'assistant') &&
+          typeof msg.content === 'string' &&
+          msg.content.length > 0
       );
-      
+
       return isCompatible;
     } catch (error) {
       console.error('Interface compatibility validation failed:', error);
       return false;
     }
   }
-  
+
   private static async validatePerformanceBenchmark(): Promise<boolean> {
     // 既存のベンチマーク（<13ms for 100 messages）の維持確認
     const mockMessages = this.generateMockConversation(100);
-    
+
     ConversationPerformanceMonitor.start('benchmark_validation');
     const messages = parseConversation();
     const duration = ConversationPerformanceMonitor.end('benchmark_validation');
-    
+
     const benchmarkMet = duration < 13; // <13ms for 100 messages
     const messageCountCorrect = messages.length === 100;
-    
+
     console.log(`Benchmark validation: ${duration}ms for ${messages.length} messages`);
-    
+
     return benchmarkMet && messageCountCorrect;
   }
-  
+
   private static async validateExistingTests(): Promise<boolean> {
     // 既存の118テストとの統合確認
     try {
       // dom-parser.test.ts の全テスト実行
       const domParserTests = await this.runExistingTests('dom-parser.test.ts');
-      
+
       // performance.test.ts の全テスト実行
       const performanceTests = await this.runExistingTests('performance.test.ts');
-      
+
       // export.test.ts の全テスト実行
       const exportTests = await this.runExistingTests('export.test.ts');
-      
+
       return domParserTests && performanceTests && exportTests;
     } catch (error) {
       console.error('Existing test validation failed:', error);
@@ -1266,26 +1344,26 @@ class SecureDOMHandler {
     '[data-message-author-role]',
     '.whitespace-pre-wrap',
     '.markdown.prose',
-    '.group.w-full.text-token-text-primary'
+    '.group.w-full.text-token-text-primary',
   ]);
-  
+
   private static readonly DANGEROUS_PATTERNS = [
     /javascript:/i,
     /data:text\/html/i,
     /vbscript:/i,
     /<script/i,
-    /on\w+\s*=/i
+    /on\w+\s*=/i,
   ];
-  
+
   static sanitizeSelector(selector: string): string {
     // セレクターの安全性検証
     if (this.DANGEROUS_PATTERNS.some(pattern => pattern.test(selector))) {
       throw new Error(`Dangerous selector detected: ${selector}`);
     }
-    
+
     return selector;
   }
-  
+
   static sanitizeContent(content: string): string {
     // XSS攻撃の防止
     return content
@@ -1300,25 +1378,19 @@ class SecureDOMHandler {
 
 ```typescript
 class SecureErrorHandler {
-  private static readonly SENSITIVE_PATTERNS = [
-    /password/i,
-    /token/i,
-    /key/i,
-    /secret/i,
-    /auth/i
-  ];
-  
+  private static readonly SENSITIVE_PATTERNS = [/password/i, /token/i, /key/i, /secret/i, /auth/i];
+
   static sanitizeErrorMessage(error: Error): string {
     let message = error.message;
-    
+
     // 機密情報のフィルタリング
     this.SENSITIVE_PATTERNS.forEach(pattern => {
       message = message.replace(pattern, '[REDACTED]');
     });
-    
+
     return message;
   }
-  
+
   static createSafeErrorReport(error: ParsingError): SafeErrorReport {
     return {
       type: error.type,
@@ -1328,8 +1400,8 @@ class SecureErrorHandler {
       safeDetails: {
         strategiesCount: error.details.attemptedStrategies?.length || 0,
         selectorsCount: error.details.failedSelectors?.length || 0,
-        recoverable: error.recoverable
-      }
+        recoverable: error.recoverable,
+      },
     };
   }
 }
@@ -1343,10 +1415,10 @@ class SecureErrorHandler {
 class OptimizedSelectorManager {
   private static selectorCache = new Map<string, NodeListOf<Element>>();
   private static readonly CACHE_TTL_MS = 5000; // 5秒
-  
+
   static async queryWithCache(selector: string): Promise<NodeListOf<Element>> {
     const cacheKey = `${selector}_${Date.now()}`;
-    
+
     // キャッシュチェック
     if (this.selectorCache.has(selector)) {
       const cached = this.selectorCache.get(selector);
@@ -1354,28 +1426,28 @@ class OptimizedSelectorManager {
         return cached;
       }
     }
-    
+
     // 効率的なセレクター実行
     ConversationPerformanceMonitor.start('selector_query');
-    
+
     try {
       const elements = document.querySelectorAll(selector);
-      
+
       // キャッシュに保存
       this.selectorCache.set(selector, elements);
       setTimeout(() => this.selectorCache.delete(selector), this.CACHE_TTL_MS);
-      
+
       return elements;
     } finally {
       ConversationPerformanceMonitor.end('selector_query');
     }
   }
-  
+
   private static isCacheValid(selector: string): boolean {
     // DOM変更の検出（簡易版）
     const currentElementCount = document.querySelectorAll(selector).length;
     const cachedElementCount = this.selectorCache.get(selector)?.length || 0;
-    
+
     return currentElementCount === cachedElementCount;
   }
 }
@@ -1387,36 +1459,36 @@ class OptimizedSelectorManager {
 class EnhancedMemoryManager extends ConversationMemoryManager {
   private static readonly MEMORY_MONITORING_INTERVAL = 1000; // 1秒
   private static memoryMonitoringTimer: number | null = null;
-  
+
   static startMemoryMonitoring(): void {
     if (this.memoryMonitoringTimer) return;
-    
+
     this.memoryMonitoringTimer = window.setInterval(() => {
       const currentUsage = this.getApproximateMemoryUsage();
-      
+
       if (currentUsage > this.MEMORY_THRESHOLD_MB) {
         console.warn(`Memory usage high: ${currentUsage}MB`);
         this.performEmergencyCleanup();
       }
     }, this.MEMORY_MONITORING_INTERVAL);
   }
-  
+
   static stopMemoryMonitoring(): void {
     if (this.memoryMonitoringTimer) {
       clearInterval(this.memoryMonitoringTimer);
       this.memoryMonitoringTimer = null;
     }
   }
-  
+
   private static performEmergencyCleanup(): void {
     // 緊急メモリクリーンアップ
     OptimizedSelectorManager.clearCache();
     EnhancedParsingLogger.clearOldLogs();
     this.forceGarbageCollection();
-    
+
     console.log(`Emergency cleanup completed. Memory usage: ${this.getApproximateMemoryUsage()}MB`);
   }
-  
+
   static getDetailedMemoryReport(): DetailedMemoryReport {
     return {
       current: this.getApproximateMemoryUsage(),
@@ -1424,7 +1496,7 @@ class EnhancedMemoryManager extends ConversationMemoryManager {
       optimalBatchSize: this.getOptimalBatchSize(1000),
       cacheSize: OptimizedSelectorManager.getCacheSize(),
       logSize: EnhancedParsingLogger.getLogSize(),
-      recommendations: this.getMemoryRecommendations()
+      recommendations: this.getMemoryRecommendations(),
     };
   }
 }
@@ -1443,7 +1515,9 @@ export function parseConversation(): ConversationMessage[] {
   } catch (error) {
     // 既存のエラーハンドリングと互換性を保つ
     console.error('Failed to parse conversation:', error);
-    throw new Error(`DOM parsing failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `DOM parsing failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
   }
 }
 
@@ -1456,12 +1530,12 @@ export function getConversationStats(): {
 } {
   // 新機能を使用しつつ、既存の戻り値型を維持
   const enhancedStats = EnhancedDOMParser.getDetailedStats();
-  
+
   return {
     totalMessages: enhancedStats.totalMessages,
     userMessages: enhancedStats.userMessages,
     assistantMessages: enhancedStats.assistantMessages,
-    hasContent: enhancedStats.hasContent
+    hasContent: enhancedStats.hasContent,
   };
 }
 ```
@@ -1474,7 +1548,7 @@ class SettingsMigrationManager {
     try {
       // 既存のChromeStorageManager（src/utils/storage.ts）との統合
       const existingSettings = await ChromeStorageManager.getExportSettings();
-      
+
       // 新機能のデフォルト値を追加
       const migratedSettings = {
         ...existingSettings,
@@ -1482,10 +1556,10 @@ class SettingsMigrationManager {
         selectorStrategy: 'auto', // 自動選択
         extractionMethod: 'auto', // 自動選択
         markdownConversion: true, // マークダウン変換有効
-        errorRecovery: true,      // エラー復旧有効
-        performanceMonitoring: true // パフォーマンス監視有効
+        errorRecovery: true, // エラー復旧有効
+        performanceMonitoring: true, // パフォーマンス監視有効
       };
-      
+
       await ChromeStorageManager.saveExportSettings(migratedSettings);
       console.log('Settings migration completed successfully');
     } catch (error) {
@@ -1499,24 +1573,28 @@ class SettingsMigrationManager {
 ## 🎯 Success Criteria（成功基準）
 
 ### 1. Functional Requirements（機能要件）
+
 - ✅ 4つのセレクター戦略による完全なフォールバック機能
 - ✅ 3つの抽出方法による取りこぼし防止
 - ✅ 20個のマークダウン変換ルールの完全実装
 - ✅ 詳細なエラーハンドリングとログ機能
 
 ### 2. Performance Requirements（性能要件）
+
 - ✅ 既存ベンチマーク維持: <13ms for 100 messages
 - ✅ メモリ使用量: <50MB threshold維持
 - ✅ バッチ処理効率: BATCH_SIZE=50の最適化維持
 - ✅ フォールバック時間: <50ms additional overhead
 
 ### 3. Quality Requirements（品質要件）
+
 - ✅ 既存テスト118個の全通過
 - ✅ 新機能テスト50個以上の追加
 - ✅ コードカバレッジ: >90%維持
 - ✅ TypeScript型安全性: strict mode完全対応
 
 ### 4. Integration Requirements（統合要件）
+
 - ✅ 既存API完全互換性
 - ✅ ConversationPerformanceMonitor統合
 - ✅ ConversationMemoryManager統合
@@ -1529,6 +1607,7 @@ class SettingsMigrationManager {
 **この設計書の品質評価: A+**
 
 **評価理由:**
+
 - ✅ **具体的実装**: 抽象的な記述を排除し、実装可能なコードレベルで設計
 - ✅ **既存最適化完全保持**: Task 15の成果を100%維持
 - ✅ **段階的実装**: Phase 0から5までの現実的なスケジュール

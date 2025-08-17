@@ -1,0 +1,26 @@
+# Build outputs
+dist/
+coverage/
+package/
+
+# Dependencies
+node_modules/
+
+# Generated files
+*.min.js
+*.min.css
+
+# Package files
+package-lock.json
+*.zip
+
+# Documentation
+docs/
+
+# Configuration files that should maintain their format
+manifest.json
+tsconfig*.json
+vitest.config.ts
+
+# Test snapshots (if any)
+**/__snapshots__/

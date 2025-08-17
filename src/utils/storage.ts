@@ -8,12 +8,12 @@ import { ExportSettings, StorageData, ExportError } from '../types/types';
 
 // Default settings for the extension
 const DEFAULT_SETTINGS: ExportSettings = {
-  format: 'md' // Default to Markdown format as per requirements
+  format: 'md', // Default to Markdown format as per requirements
 };
 
 // Storage keys
 const STORAGE_KEYS = {
-  SETTINGS: 'exportSettings'
+  SETTINGS: 'exportSettings',
 } as const;
 
 /**
@@ -43,7 +43,6 @@ export class ChromeStorageManager {
       // If no valid settings found, save and return defaults
       await this.saveSettings(DEFAULT_SETTINGS);
       return DEFAULT_SETTINGS;
-
     } catch (error) {
       console.error('Failed to load settings from Chrome storage:', error);
       return DEFAULT_SETTINGS;
@@ -68,11 +67,10 @@ export class ChromeStorageManager {
       }
 
       await chrome.storage.local.set({
-        [STORAGE_KEYS.SETTINGS]: settings
+        [STORAGE_KEYS.SETTINGS]: settings,
       });
 
       return true;
-
     } catch (error) {
       console.error('Failed to save settings to Chrome storage:', error);
       return false;
@@ -91,7 +89,6 @@ export class ChromeStorageManager {
 
       await chrome.storage.local.remove(STORAGE_KEYS.SETTINGS);
       return true;
-
     } catch (error) {
       console.error('Failed to clear settings from Chrome storage:', error);
       return false;
@@ -110,7 +107,6 @@ export class ChromeStorageManager {
 
       const result = await chrome.storage.local.get(null);
       return result as StorageData;
-
     } catch (error) {
       console.error('Failed to get all stored data:', error);
       return {};
@@ -121,11 +117,11 @@ export class ChromeStorageManager {
    * Check if Chrome storage is available
    */
   static isStorageAvailable(): boolean {
-    return !!(chrome?.storage?.local);
+    return !!chrome?.storage?.local;
   }
 }
 /*
-*
+ *
  * Validation function for ExportSettings
  * Ensures settings conform to expected format
  */
@@ -173,9 +169,10 @@ export const StorageUtils = {
    */
   sanitizeSettings(settings: Partial<ExportSettings>): ExportSettings {
     const sanitized: ExportSettings = {
-      format: (settings.format === 'md' || settings.format === 'json') 
-        ? settings.format 
-        : DEFAULT_SETTINGS.format
+      format:
+        settings.format === 'md' || settings.format === 'json'
+          ? settings.format
+          : DEFAULT_SETTINGS.format,
     };
 
     return sanitized;
@@ -188,9 +185,9 @@ export const StorageUtils = {
     return {
       type: 'STORAGE',
       message,
-      details
+      details,
     };
-  }
+  },
 };
 
 /**

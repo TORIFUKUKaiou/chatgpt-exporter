@@ -5,14 +5,14 @@
  */
 
 import { describe, test, expect, vi } from 'vitest';
-import { 
-  findMaxConsecutiveBackticks, 
-  determineBacktickCount, 
+import {
+  findMaxConsecutiveBackticks,
+  determineBacktickCount,
   exportToMarkdown,
   exportToJSON,
   downloadFile,
   generateExportFilename,
-  getMimeType
+  getMimeType,
 } from '../export';
 import type { ConversationMessage } from '../../types/types';
 
@@ -69,11 +69,11 @@ describe('exportToMarkdown', () => {
   test('should export basic conversation correctly', () => {
     const messages: ConversationMessage[] = [
       { role: 'user', content: 'Hello world' },
-      { role: 'assistant', content: 'Hi there! How can I help you today?' }
+      { role: 'assistant', content: 'Hi there! How can I help you today?' },
     ];
-    
+
     const result = exportToMarkdown(messages);
-    
+
     expect(result).toContain('## conversations');
     expect(result).toContain('### user');
     expect(result).toContain('### assistant');
@@ -84,12 +84,12 @@ describe('exportToMarkdown', () => {
 
   test('should handle content with headers safely', () => {
     const messages: ConversationMessage[] = [
-      { role: 'user', content: '# This is a header\n## Another header' }
+      { role: 'user', content: '# This is a header\n## Another header' },
     ];
-    
+
     const result = exportToMarkdown(messages);
     const lines = result.split('\n');
-    
+
     expect(lines[0]).toBe('## conversations');
     expect(result).toContain('# This is a header');
     expect(result).toContain('## Another header');
@@ -97,11 +97,11 @@ describe('exportToMarkdown', () => {
 
   test('should handle code blocks with appropriate backtick count', () => {
     const messages: ConversationMessage[] = [
-      { role: 'user', content: '```javascript\nconsole.log("hello");\n```' }
+      { role: 'user', content: '```javascript\nconsole.log("hello");\n```' },
     ];
-    
+
     const result = exportToMarkdown(messages);
-    
+
     expect(result).toContain('````');
     expect(result).toContain('```javascript');
   });
@@ -119,23 +119,21 @@ describe('exportToMarkdown', () => {
       { role: 'user', content: 'Valid message' },
       { role: 'invalid' as any, content: 'Invalid role' },
       { role: 'user', content: '' }, // Empty content
-      { role: 'assistant', content: 'Another valid message' }
+      { role: 'assistant', content: 'Another valid message' },
     ];
-    
+
     const result = exportToMarkdown(messages);
-    
+
     expect(result).toContain('Valid message');
     expect(result).toContain('Another valid message');
     expect(result).not.toContain('Invalid role');
   });
 
   test('should preserve multi-line content', () => {
-    const messages: ConversationMessage[] = [
-      { role: 'user', content: 'Line 1\nLine 2\nLine 3' }
-    ];
-    
+    const messages: ConversationMessage[] = [{ role: 'user', content: 'Line 1\nLine 2\nLine 3' }];
+
     const result = exportToMarkdown(messages);
-    
+
     expect(result).toContain('Line 1\nLine 2\nLine 3');
   });
 });
@@ -145,11 +143,11 @@ describe('exportToJSON', () => {
   test('should export basic conversation to JSON correctly', () => {
     const messages: ConversationMessage[] = [
       { role: 'user', content: 'Hello world' },
-      { role: 'assistant', content: 'Hi there!' }
+      { role: 'assistant', content: 'Hi there!' },
     ];
-    
+
     const result = exportToJSON(messages);
-    
+
     expect(result.conversations).toHaveLength(2);
     expect(result.conversations[0]).toEqual({ role: 'user', content: 'Hello world' });
     expect(result.conversations[1]).toEqual({ role: 'assistant', content: 'Hi there!' });
@@ -171,11 +169,11 @@ describe('exportToJSON', () => {
       { role: 'user', content: 'Valid message' },
       { role: 'invalid' as any, content: 'Invalid role' },
       { role: 'user', content: '' }, // Empty content
-      { role: 'assistant', content: 'Another valid message' }
+      { role: 'assistant', content: 'Another valid message' },
     ];
-    
+
     const result = exportToJSON(messages);
-    
+
     expect(result.conversations).toHaveLength(2);
     expect(result.conversations[0].content).toBe('Valid message');
     expect(result.conversations[1].content).toBe('Another valid message');
@@ -183,11 +181,11 @@ describe('exportToJSON', () => {
 
   test('should preserve timestamps if provided', () => {
     const messages: ConversationMessage[] = [
-      { role: 'user', content: 'Hello', timestamp: '2024-01-01T12:00:00Z' }
+      { role: 'user', content: 'Hello', timestamp: '2024-01-01T12:00:00Z' },
     ];
-    
+
     const result = exportToJSON(messages);
-    
+
     expect(result.conversations[0].timestamp).toBe('2024-01-01T12:00:00Z');
   });
 });
@@ -205,7 +203,7 @@ describe('downloadFile', () => {
     expect(mockDownload).toHaveBeenCalledWith(
       expect.objectContaining({
         filename: 'test.md',
-        saveAs: false
+        saveAs: false,
       }),
       expect.any(Function)
     );
@@ -236,7 +234,9 @@ describe('Utility functions', () => {
     const jsonFilename = generateExportFilename('json');
 
     expect(mdFilename).toMatch(/^chatgpt-conversation-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.md$/);
-    expect(jsonFilename).toMatch(/^chatgpt-conversation-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.json$/);
+    expect(jsonFilename).toMatch(
+      /^chatgpt-conversation-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.json$/
+    );
   });
 
   test('getMimeType should return correct MIME types', () => {
@@ -254,11 +254,11 @@ describe('Error handling', () => {
       { invalid: 'object' }, // Missing required fields
       null,
       undefined,
-      { role: 'user', content: 'Another valid message' }
+      { role: 'user', content: 'Another valid message' },
     ] as any;
-    
+
     const result = exportToMarkdown(messages);
-    
+
     expect(result).toContain('Valid message');
     expect(result).toContain('Another valid message');
   });
@@ -267,18 +267,18 @@ describe('Error handling', () => {
     const messages = [
       { role: 'invalid', content: 'Invalid role' },
       { role: 'user', content: '' }, // Empty content
-      null
+      null,
     ] as any;
-    
+
     expect(() => exportToMarkdown(messages)).toThrow('No valid messages found to export');
   });
 
   test('should handle processing errors gracefully', () => {
     const messages: ConversationMessage[] = [
       { role: 'user', content: 'Valid message' },
-      { role: 'assistant', content: 'Another valid message' }
+      { role: 'assistant', content: 'Another valid message' },
     ];
-    
+
     // This should not throw even with valid messages
     expect(() => exportToMarkdown(messages)).not.toThrow();
   });
@@ -290,13 +290,13 @@ describe('Performance and edge cases', () => {
     const largeContent = 'This is a test message. '.repeat(1000);
     const messages: ConversationMessage[] = Array.from({ length: 100 }, (_, i) => ({
       role: i % 2 === 0 ? 'user' : 'assistant',
-      content: `${largeContent} Message ${i}`
+      content: `${largeContent} Message ${i}`,
     }));
-    
+
     const startTime = Date.now();
     const result = exportToMarkdown(messages);
     const endTime = Date.now();
-    
+
     expect(endTime - startTime).toBeLessThan(1000); // Should complete within 1 second
     expect(result).toContain('## conversations');
     expect(result).toContain('Message 0');
@@ -305,13 +305,11 @@ describe('Performance and edge cases', () => {
 
   test('should handle extreme backtick scenarios', () => {
     const extremeContent = '`'.repeat(20);
-    const messages: ConversationMessage[] = [
-      { role: 'user', content: extremeContent }
-    ];
-    
+    const messages: ConversationMessage[] = [{ role: 'user', content: extremeContent }];
+
     const result = exportToMarkdown(messages);
     const backtickCount = determineBacktickCount(extremeContent);
-    
+
     expect(backtickCount).toBe(21);
     expect(result).toContain('`'.repeat(21));
   });
@@ -334,13 +332,11 @@ More text with **bold** and *italic*.
 \`\`\`code\`\`\`
 \`\`\`\`
     `;
-    
-    const messages: ConversationMessage[] = [
-      { role: 'user', content: complexContent }
-    ];
-    
+
+    const messages: ConversationMessage[] = [{ role: 'user', content: complexContent }];
+
     const result = exportToMarkdown(messages);
-    
+
     expect(result).toContain('## conversations');
     expect(result).toContain('### user');
     expect(result).toContain(complexContent);

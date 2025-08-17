@@ -18,6 +18,7 @@
 ## Build System
 
 Uses custom esbuild configuration with production optimizations:
+
 - Tree shaking and minification in production
 - Source maps in development only
 - CSS minification for static assets

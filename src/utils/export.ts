@@ -18,7 +18,7 @@ export function findMaxConsecutiveBackticks(content: string): number {
 
   // Use regex to find all sequences of consecutive backticks
   const backtickMatches = content.match(/`+/g);
-  
+
   // If no backticks found, return 0
   if (!backtickMatches) {
     return 0;
@@ -41,7 +41,7 @@ export function determineBacktickCount(content: string): number {
 
   // Find the maximum consecutive backticks in the content
   const maxConsecutiveBackticks = findMaxConsecutiveBackticks(content);
-  
+
   // Return max(4, maxConsecutiveBackticks + 1) to ensure safe escaping
   return Math.max(4, maxConsecutiveBackticks + 1);
 }
@@ -60,12 +60,13 @@ export function exportToMarkdown(messages: ConversationMessage[]): string {
     }
 
     // Validate messages efficiently
-    const validMessages = messages.filter(msg => 
-      msg && 
-      typeof msg === 'object' && 
-      (msg.role === 'user' || msg.role === 'assistant') && 
-      typeof msg.content === 'string' && 
-      msg.content.trim().length > 0
+    const validMessages = messages.filter(
+      msg =>
+        msg &&
+        typeof msg === 'object' &&
+        (msg.role === 'user' || msg.role === 'assistant') &&
+        typeof msg.content === 'string' &&
+        msg.content.trim().length > 0
     );
 
     if (validMessages.length === 0) {
@@ -80,7 +81,7 @@ export function exportToMarkdown(messages: ConversationMessage[]): string {
     const estimatedSize = validMessages.length * 5 + 2; // 5 parts per message + header
     const markdownParts: string[] = new Array(estimatedSize);
     let partIndex = 0;
-    
+
     // Add main conversations header
     markdownParts[partIndex++] = '## conversations';
     markdownParts[partIndex++] = '';
@@ -89,25 +90,25 @@ export function exportToMarkdown(messages: ConversationMessage[]): string {
     const BATCH_SIZE = 50;
     for (let batchStart = 0; batchStart < validMessages.length; batchStart += BATCH_SIZE) {
       const batchEnd = Math.min(batchStart + BATCH_SIZE, validMessages.length);
-      
+
       for (let i = batchStart; i < batchEnd; i++) {
         const message = validMessages[i];
-        
+
         if (!message) continue; // Skip undefined messages
-        
+
         try {
           // Add role header based on data-message-author-role attribute
           markdownParts[partIndex++] = `### ${message.role}`;
-          
+
           // Determine appropriate backtick count for this message content
           const backtickCount = determineBacktickCount(message.content);
           const backticks = '`'.repeat(backtickCount);
-          
+
           // Wrap message content in code block with dynamic backtick count
           markdownParts[partIndex++] = backticks;
           markdownParts[partIndex++] = message.content;
           markdownParts[partIndex++] = backticks;
-          
+
           // Add empty line between messages for readability
           markdownParts[partIndex++] = '';
         } catch (error) {
@@ -115,13 +116,14 @@ export function exportToMarkdown(messages: ConversationMessage[]): string {
           // Continue with other messages
         }
       }
-      
+
       // Note: Yielding control would require async function,
       // but export should be synchronous for Chrome extension compatibility
       // Batch processing provides sufficient performance optimization
     }
 
-    if (partIndex <= 2) { // Only header and empty line
+    if (partIndex <= 2) {
+      // Only header and empty line
       throw new Error('Failed to generate any Markdown content');
     }
 
@@ -130,7 +132,9 @@ export function exportToMarkdown(messages: ConversationMessage[]): string {
     return finalParts.join('\n');
   } catch (error) {
     console.error('Markdown export failed:', error);
-    throw new Error(`Markdown export failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `Markdown export failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
   }
 }
 
@@ -145,12 +149,13 @@ export function exportToJSON(messages: ConversationMessage[]): ExportData {
     }
 
     // Validate and clean messages
-    const validMessages = messages.filter(msg => 
-      msg && 
-      typeof msg === 'object' && 
-      (msg.role === 'user' || msg.role === 'assistant') && 
-      typeof msg.content === 'string' && 
-      msg.content.trim().length > 0
+    const validMessages = messages.filter(
+      msg =>
+        msg &&
+        typeof msg === 'object' &&
+        (msg.role === 'user' || msg.role === 'assistant') &&
+        typeof msg.content === 'string' &&
+        msg.content.trim().length > 0
     );
 
     if (validMessages.length === 0) {
@@ -158,7 +163,9 @@ export function exportToJSON(messages: ConversationMessage[]): ExportData {
     }
 
     if (validMessages.length < messages.length) {
-      console.warn(`Filtered out ${messages.length - validMessages.length} invalid messages for JSON export`);
+      console.warn(
+        `Filtered out ${messages.length - validMessages.length} invalid messages for JSON export`
+      );
     }
 
     const exportData: ExportData = {
@@ -166,14 +173,16 @@ export function exportToJSON(messages: ConversationMessage[]): ExportData {
       metadata: {
         exportedAt: new Date().toISOString(),
         userLabel: 'user',
-        assistantLabel: 'assistant'
-      }
+        assistantLabel: 'assistant',
+      },
     };
 
     return exportData;
   } catch (error) {
     console.error('JSON export failed:', error);
-    throw new Error(`JSON export failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `JSON export failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
   }
 }
 
@@ -209,38 +218,43 @@ function downloadFileWithChromeAPI(content: string, filename: string, mimeType: 
     if (!filename) {
       throw new Error('No filename specified');
     }
-    
+
     // Create blob with the content
     const blob = new Blob([content], { type: mimeType });
-    
+
     // Create temporary URL for the blob
     const url = URL.createObjectURL(blob);
-    
+
     // Use Chrome downloads API
-    chrome.downloads.download({
-      url: url,
-      filename: filename,
-      saveAs: false // Don't show save dialog, use default download location
-    }, (downloadId) => {
-      if (chrome.runtime.lastError) {
-        console.error('Chrome downloads API error:', chrome.runtime.lastError);
-        URL.revokeObjectURL(url); // Clean up on error
-        throw new Error(`Download failed: ${chrome.runtime.lastError.message}`);
-      } else if (downloadId) {
-        console.log('Download started with ID:', downloadId);
-        // Clean up the temporary URL after a short delay
-        setTimeout(() => {
-          URL.revokeObjectURL(url);
-        }, 1000);
-      } else {
-        console.error('Download failed: No download ID returned');
-        URL.revokeObjectURL(url); // Clean up on error
-        throw new Error('Download failed: No download ID returned');
+    chrome.downloads.download(
+      {
+        url: url,
+        filename: filename,
+        saveAs: false, // Don't show save dialog, use default download location
+      },
+      downloadId => {
+        if (chrome.runtime.lastError) {
+          console.error('Chrome downloads API error:', chrome.runtime.lastError);
+          URL.revokeObjectURL(url); // Clean up on error
+          throw new Error(`Download failed: ${chrome.runtime.lastError.message}`);
+        } else if (downloadId) {
+          console.log('Download started with ID:', downloadId);
+          // Clean up the temporary URL after a short delay
+          setTimeout(() => {
+            URL.revokeObjectURL(url);
+          }, 1000);
+        } else {
+          console.error('Download failed: No download ID returned');
+          URL.revokeObjectURL(url); // Clean up on error
+          throw new Error('Download failed: No download ID returned');
+        }
       }
-    });
+    );
   } catch (error) {
     console.error('Failed to initiate download:', error);
-    throw new Error(`Download initialization failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `Download initialization failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
   }
 }
 
@@ -250,21 +264,21 @@ function downloadFileWithChromeAPI(content: string, filename: string, mimeType: 
 function downloadFileWithBlob(content: string, filename: string, mimeType: string): void {
   // Create blob with the content
   const blob = new Blob([content], { type: mimeType });
-  
+
   // Create temporary URL for the blob
   const url = URL.createObjectURL(blob);
-  
+
   // Create temporary anchor element for download
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = filename;
   anchor.style.display = 'none';
-  
+
   // Add to DOM, click, and remove
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);
-  
+
   // Clean up the temporary URL
   URL.revokeObjectURL(url);
 }

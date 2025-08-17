@@ -56,13 +56,18 @@ ChatGPT DOM Parser の改善により、音声入力を活用した思考整理�
 11. WHEN ChatGPTの応答に `<em>斜体</em>` が含まれる THEN システム SHALL それを `*斜体*` に変換する
 12. WHEN ChatGPTの応答に `<i>斜体</i>` が含まれる THEN システム SHALL それを `*斜体*` に変換する
 13. WHEN ChatGPTの応答に `<code>コード</code>` が含まれる THEN システム SHALL それを `` `コード` `` に変換する
-14. WHEN ChatGPTの応答に `<pre><code>コードブロック</code></pre>` が含まれる THEN システム SHALL それを `` ```\nコードブロック\n``` `` に変換する
-15. WHEN ChatGPTの応答に `<pre>コードブロック</pre>` が含まれる THEN システム SHALL それを `` ```\nコードブロック\n``` `` に変換する
+14. WHEN ChatGPTの応答に `<pre><code>コードブロック</code></pre>` が含まれる THEN システム SHALL それを ` ```\nコードブロック\n``` ` に変換する
+15. WHEN ChatGPTの応答に `<pre>コードブロック</pre>` が含まれる THEN システム SHALL それを ` ```\nコードブロック\n``` ` に変換する
 16. WHEN ChatGPTの応答に `<a href="URL">リンクテキスト</a>` が含まれる THEN システム SHALL それを `[リンクテキスト](URL)` に変換する
 17. WHEN ChatGPTの応答に `<blockquote>引用</blockquote>` が含まれる THEN システム SHALL それを `> 引用` に変換する
 18. WHEN ChatGPTの応答に `<br>` または `<br/>` が含まれる THEN システム SHALL それを改行文字 `\n` に変換する
 19. WHEN 現在のコードブロック抽出と競合する THEN システム SHALL 既存のコードブロック保護機能を維持する
 20. WHEN マークダウン変換後にバッククォート数が不足する THEN システム SHALL 動的バッククォート調整機能を使用する
+21. WHEN ChatGPTの応答に `<table>` 要素が含まれる THEN システム SHALL それを適切なMarkdownテーブル記法に変換する
+22. WHEN テーブルに `<th>` ヘッダー要素が含まれる THEN システム SHALL ヘッダー行として認識し区切り線を生成する
+23. WHEN テーブルに `<td>` データ要素が含まれる THEN システム SHALL データ行として適切にフォーマットする
+24. WHEN テーブルセル内に特殊文字が含まれる THEN システム SHALL Markdownテーブル記法に適したエスケープ処理を行う
+25. WHEN テーブルセル内に改行が含まれる THEN システム SHALL 適切にスペースまたは代替文字に変換する
 
 ### Requirement 4: エラーハンドリングとデバッグ支援（保守性向上）
 
@@ -75,4 +80,3 @@ ChatGPT DOM Parser の改善により、音声入力を活用した思考整理�
 3. WHEN 予期しないDOM構造に遭遇する THEN システム SHALL 構造の詳細をログに記録する
 4. WHEN 正常に動作する THEN システム SHALL 使用された検出方法を統計情報として提供する
 5. WHEN 取りこぼしが発生する THEN システム SHALL どの段階で失敗したかを特定できる情報を提供する
-
